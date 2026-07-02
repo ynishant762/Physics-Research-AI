@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhysicsAI — Research Platform</title>
+
+  <!-- Bootstrap 5.3 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+        crossorigin="anonymous">
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <!-- Custom styles -->
+  <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+
+<div id="app-layout">
+
+  <!-- ── Sidebar (desktop) ───────────────────────────────────────── -->
+  <nav id="sidebar">
+
+    <!-- Brand -->
+    <div class="sidebar-brand">
+      <span class="brand-name"><i class="bi bi-atom text-accent me-2"></i>PhysicsAI</span>
+      <span class="brand-sub">Autonomous research platform</span>
+    </div>
+
+    <!-- Project switcher -->
+    <div class="project-switcher">
+      <select id="project-select" aria-label="Select project"></select>
+      <button class="new-project-btn" id="new-project-btn">
+        <i class="bi bi-plus-circle me-1"></i>new project
+      </button>
+    </div>
+
+    <!-- Nav -->
+    <div class="sidebar-nav">
+      <div class="nav-section-label">Research</div>
+      <a href="#research"     class="nav-link" data-page="research">
+        <i class="bi bi-chat-dots"></i>Research chat
+      </a>
+      <a href="#papers"       class="nav-link" data-page="papers">
+        <i class="bi bi-journal-text"></i>Papers library
+      </a>
+      <a href="#hypotheses"   class="nav-link" data-page="hypotheses">
+        <i class="bi bi-lightbulb"></i>Hypotheses
+      </a>
+      <a href="#verification" class="nav-link" data-page="verification">
+        <i class="bi bi-shield-check"></i>Verification
+      </a>
+
+      <div class="nav-section-label">Tools</div>
+      <a href="#teaching"     class="nav-link" data-page="teaching">
+        <i class="bi bi-mortarboard"></i>Teaching agent
+      </a>
+      <a href="#math"         class="nav-link" data-page="math">
+        <i class="bi bi-calculator"></i>Math solver
+      </a>
+      <a href="#simulation"   class="nav-link" data-page="simulation">
+        <i class="bi bi-graph-up-arrow"></i>Simulation
+      </a>
+
+      <div class="nav-section-label">Workspace</div>
+      <a href="#notebook"     class="nav-link" data-page="notebook">
+        <i class="bi bi-pencil-square"></i>Notebook
+      </a>
+      <a href="#upload"       class="nav-link" data-page="upload">
+        <i class="bi bi-upload"></i>Upload
+      </a>
+      <a href="#dashboard"    class="nav-link" data-page="dashboard">
+        <i class="bi bi-speedometer2"></i>Dashboard
+      </a>
+    </div>
+
+    <!-- Connection status -->
+    <div class="connection-status">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-text">Connecting…</span>
+    </div>
+  </nav>
+
+  <!-- ── Main area ────────────────────────────────────────────────── -->
+  <div id="main-content">
+
+    <!-- Topbar -->
+    <div id="topbar">
+      <button class="hamburger-btn" id="hamburger" aria-label="Toggle menu">
+        <i class="bi bi-list"></i>
+      </button>
+      <div>
+        <p class="page-title" id="page-title">Research chat</p>
+        <p class="page-subtitle" id="page-subtitle">Run multi-agent literature review &amp; synthesis</p>
+      </div>
+    </div>
+
+    <!-- Dynamic page content -->
+    <div id="page-content"></div>
+  </div>
+
+</div><!-- #app-layout -->
+
+<!-- ── Mobile offcanvas sidebar ─────────────────────────────────── -->
+<div class="offcanvas offcanvas-start" id="mobileSidebar" tabindex="-1" aria-label="Navigation">
+  <div class="offcanvas-header" style="border-bottom:1px solid var(--border)">
+    <span class="brand-name"><i class="bi bi-atom text-accent me-2"></i>PhysicsAI</span>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body p-0">
+    <div class="sidebar-nav">
+      <div class="nav-section-label">Research</div>
+      <a href="#research"     class="nav-link" data-page="research"     data-bs-dismiss="offcanvas"><i class="bi bi-chat-dots"></i>Research chat</a>
+      <a href="#papers"       class="nav-link" data-page="papers"       data-bs-dismiss="offcanvas"><i class="bi bi-journal-text"></i>Papers library</a>
+      <a href="#hypotheses"   class="nav-link" data-page="hypotheses"   data-bs-dismiss="offcanvas"><i class="bi bi-lightbulb"></i>Hypotheses</a>
+      <a href="#verification" class="nav-link" data-page="verification" data-bs-dismiss="offcanvas"><i class="bi bi-shield-check"></i>Verification</a>
+      <div class="nav-section-label">Tools</div>
+      <a href="#teaching"     class="nav-link" data-page="teaching"     data-bs-dismiss="offcanvas"><i class="bi bi-mortarboard"></i>Teaching agent</a>
+      <a href="#math"         class="nav-link" data-page="math"         data-bs-dismiss="offcanvas"><i class="bi bi-calculator"></i>Math solver</a>
+      <a href="#simulation"   class="nav-link" data-page="simulation"   data-bs-dismiss="offcanvas"><i class="bi bi-graph-up-arrow"></i>Simulation</a>
+      <div class="nav-section-label">Workspace</div>
+      <a href="#notebook"     class="nav-link" data-page="notebook"     data-bs-dismiss="offcanvas"><i class="bi bi-pencil-square"></i>Notebook</a>
+      <a href="#upload"       class="nav-link" data-page="upload"       data-bs-dismiss="offcanvas"><i class="bi bi-upload"></i>Upload</a>
+      <a href="#dashboard"    class="nav-link" data-page="dashboard"    data-bs-dismiss="offcanvas"><i class="bi bi-speedometer2"></i>Dashboard</a>
+    </div>
+  </div>
+</div>
+
+<!-- ── New project modal ─────────────────────────────────────────── -->
+<div class="modal fade" id="newProjectModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-size:.95rem">New project</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Project name</label>
+          <input type="text" class="form-control" id="newProjectName" placeholder="e.g. Quantum entanglement study">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Research topic <span class="text-secondary">(optional)</span></label>
+          <input type="text" class="form-control" id="newProjectTopic" placeholder="e.g. quantum error correction">
+        </div>
+        <div class="inline-error" id="newProjectError" style="display:none"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm btn-primary" id="createProjectBtn">Create project</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc4s9bIOgUxi8T/jzmB4mKnBMBJEu7v6Q7wYY9Un3Mq"
+        crossorigin="anonymous"></script>
+
+<!-- App bootstrap -->
+<script type="module">
+  import { init } from "./js/app.js";
+  init();
+</script>
+</body>
+</html>

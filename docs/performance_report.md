@@ -1,0 +1,347 @@
+# Performance Report — PhysicsResearch AI
+
+_Produced by architectural review on 2026-06-24_
+
+---
+
+## Executive Summary
+
+The system has a single **critical blocking bottleneck** (sequential embedding calls) and
+five **high-impact** bottlenecks that collectively cause the literature review pipeline to
+take 5–20 minutes when it should take 60–120 seconds on equivalent hardware.
+
+---
+
+## 1. Endpoint Inventory
+
+| Endpoint | Handler | DB queries | Vector queries | Graph queries | LLM calls | Notes |
+|----------|---------|------------|----------------|---------------|-----------|-------|
+| `POST /api/projects/` | projects.py | 1 INSERT | 0 | 0 | 0 | Fast |
+| `GET /api/projects/` | projects.py | 1 SELECT | 0 | 0 | 0 | Fast |
+| `GET /api/papers/` | papers.py | 1 SELECT | 0 | 0 | 0 | Fast |
+| `GET /api/papers/{id}` | papers.py | 1 SELECT | 0 | 0 | 0 | Fast |
+| `POST /api/research/search` | research.py | 0 | N upserts | N upserts | 0 | See §3.1 |
+| `GET /api/research/graph/stats` | research.py | 0 | 0 | 1 (cached) | 0 | Fast |
+| `POST /api/upload/paper` | upload.py | 1 INSERT | 0 | 0 | 0 | Fast |
+| `POST /api/upload/index-paper/{id}` | upload.py | 1 SELECT + 1 UPDATE | K upserts | 1 write | 0 | See §3.2 |
+| `GET /api/agents/status` | agents.py | 0 | 0 | 0 | 0 (HTTP) | Fast |
+| WS: `literature_review` | director.py | 0 | 10–30 | 3–5 | **11–14** | **CRITICAL** |
+| WS: `write_paper` | director.py | 0 | 10–30 | 3–5 | **13–16** | **CRITICAL** |
+| WS: `generate_hypotheses` | director.py | 0 | 0 | 1 | **2** | Medium |
+| WS: `analyze_data` | director.py | 0 | 0 | 0 | **1** | Medium |
+
+---
+
+## 2. Agent Runtime Complexity
+
+### 2.1 SearchAgent
+
+| Step | Cost | Notes |
+|------|------|-------|
+| 3 API calls | O(1) — parallel `asyncio.gather` | arXiv, S2, OpenAlex |
+| Deduplication | O(N) | dict-based, fast |
+| `upsert_paper` per paper | **O(N) sequential** | N embedding HTTP calls |
+| `add_paper` per paper | **O(N) sequential** | N Neo4j writes |
+
+**Worst case (20 papers):**  
+3 API calls (~2s parallel) + 20 embedding calls (~1-3s each) + 20 Neo4j writes (~0.1s each)  
+= **2 + 20–60 + 2 = 24–64 seconds**
+
+### 2.2 KnowledgeExtractorAgent
+
+| Step | Cost | Notes |
+|------|------|-------|
+| LLM extraction per paper | O(min(N,10)) — 3 concurrent | PRIMARY_MODEL ~5-20s per call |
+| Vector upsert per concept | O(C) — gathered per paper | C = ~5 concepts per paper |
+| Graph write per paper | O(N) sequential | One transaction per paper |
+
+**Worst case (10 papers, 5s per LLM call):**  
+ceil(10/3) batches × 5s = **~17 seconds minimum** (qwen2.5:7b on CPU: 30–120s)
+
+### 2.3 ContradictionAgent
+
+| Step | Cost | Notes |
+|------|------|-------|
+| Build summary string | O(N) | Fast, min(8, N) papers |
+| LLM call | O(1) | REASONING_MODEL — **30–180s on DeepSeek-R1:14b** |
+| JSON parse | O(1) | Fast |
+
+**Worst case: 30–180 seconds** (DeepSeek-R1:14b on CPU)
+
+### 2.4 GapDiscoveryAgent
+
+| Step | Cost | Notes |
+|------|------|-------|
+| `get_knowledge_gaps()` | O(1) — cached | Neo4j query, 10-min TTL |
+| Build summaries | O(N) | Fast |
+| LLM call | O(1) | PRIMARY_MODEL ~5–30s |
+
+**Typical: 5–30 seconds**
+
+### 2.5 RetrievalReasoningAgent
+
+| Step | Cost | Notes |
+|------|------|-------|
+| `search_papers()` | O(1) vector query | 1 embedding + ChromaDB query |
+| `find_papers_by_concept()` | O(1) graph query — cached | |
+| LLM synthesis | O(1) | PRIMARY_MODEL ~5–30s |
+
+**Typical: 7–35 seconds**
+
+### 2.6 ReportWriterAgent
+
+| Step | Cost | Notes |
+|------|------|-------|
+| Build paper summary | O(N) | Fast string ops |
+| `ollama_stream()` | O(output_tokens) | **REASONING_MODEL: 60–600s** |
+| `_markdown_to_latex()` | O(output_len) | Fast regex |
+
+**Worst case: 60–600 seconds** (DeepSeek-R1:14b generating a 3000-word review)
+
+### 2.7 ReflectionAgent
+
+| Step | Cost | Notes |
+|------|------|-------|
+| All scoring | O(1) | Pure arithmetic, no I/O |
+
+**< 1ms** — excellent.
+
+### 2.8 StatisticalAnalysisAgent
+
+| Step | Cost | Notes |
+|------|------|-------|
+| Numeric extraction | O(N×M) | N rows × M columns |
+| scipy.stats | O(N) | Fast for N < 10,000 |
+
+**< 100ms for typical datasets** — excellent.
+
+---
+
+## 3. Bottleneck Ranking by Impact
+
+### BN-1 · Sequential Embedding Calls [CRITICAL — 20–60s wasted per search]
+
+**File:** `backend/memory/vector_store.py:32-43`
+
+```python
+# CURRENT — sequential loop
+for text in texts:
+    resp = await client.post(".../api/embeddings", json={"prompt": text})
+    embeddings.append(resp.json()["embedding"])
+```
+
+Each call is a separate HTTP round-trip to Ollama. For 20 papers with 20 chunks each =
+**400 sequential HTTP calls**. At 100ms per call = **40 seconds of pure waiting**.
+
+**Fix:** Batch all texts into `asyncio.gather()` calls with a concurrency semaphore of 8–16.
+
+**Expected savings:** 40s → 5s (8× speedup on embedding step).
+
+---
+
+### BN-2 · ReportWriterAgent streaming latency [HIGH — 60–600s unavoidable but reducible]
+
+**File:** `backend/agents/report_writer.py`
+
+The entire report is generated by a single REASONING_MODEL call. On CPU-only DeepSeek-R1:14b,
+this can take 5–10 minutes. This is partially unavoidable, but:
+
+1. The model choice is configurable — switching to `qwen2.5:14b` on the same hardware is 2–3× faster.
+2. The prompt includes full abstracts of all papers (up to 20) — context is ~3000 tokens of boilerplate.
+3. No caching: same topic re-generates the full report every time.
+
+**Fix:** Cache report by (topic, paper_ids_hash). Add prompt compression (summarize abstracts first).
+
+**Expected savings:** 100% on cache hit; 20–30% on prompt compression.
+
+---
+
+### BN-3 · LongTermMemory and CacheManager never wired [HIGH — 100% repeat work]
+
+**File:** `backend/agents/director.py` (missing imports)
+
+The director never imports `LongTermMemory` or `get_cache()`. Every invocation:
+- Re-searches the same topic from scratch
+- Re-extracts knowledge from papers already processed
+- Re-generates gaps and contradictions
+
+**Fix:** Add cache lookup at the start of `run_literature_review()` and store results at the end.
+
+**Expected savings:** Near-zero latency on repeated queries for same topic.
+
+---
+
+### BN-4 · KnowledgeExtraction calls LLM for every paper [HIGH — 17–100s per 10 papers]
+
+**File:** `backend/agents/knowledge_extractor.py:81-96`
+
+Every paper — including those with 30-word abstracts — gets a full LLM extraction call.
+
+**Fix:**
+1. Skip LLM for papers with abstract < 80 words — extract concepts with spaCy noun-chunks instead.
+2. Cache extraction by (arxiv_id or doi) — same paper in two searches = one extraction.
+3. Increase semaphore from 3→5 concurrent calls.
+
+**Expected savings:** 30–50% fewer LLM calls; 2–3× throughput increase on extraction.
+
+---
+
+### BN-5 · httpx.AsyncClient per LLM call [HIGH — 10–50ms overhead per call]
+
+**File:** `backend/utils/llm.py:134`
+
+```python
+async with httpx.AsyncClient(timeout=300.0) as client:
+    resp = await client.post(...)
+```
+
+A new TCP connection + TLS handshake (if applicable) on every single LLM call.
+With 11–14 LLM calls per literature review, this is 110–700ms of connection overhead.
+
+**Fix:** Module-level persistent `httpx.AsyncClient` with `limits` configuration.
+
+**Expected savings:** 100–700ms per research run.
+
+---
+
+### BN-6 · Director instantiation in WebSocket hot path [HIGH — correctness + memory]
+
+**File:** `backend/main.py:80-88`
+
+```python
+from agents.director import ResearchDirector   # ← module-level import inside hot path
+director = ResearchDirector(...)               # ← new object per message
+asyncio.create_task(director.handle(msg))
+```
+
+The `from agents.director import` inside the handler is evaluated on every WS message.
+Python caches module imports, but it still invokes `sys.modules` lookup + attribute resolution.
+More critically, creating a new `ResearchDirector` on every message means all agent instances
+are also created fresh each time — no state reuse.
+
+**Fix:** Pre-import at module level; consider a director pool or factory.
+
+**Expected savings:** Minor latency, major correctness (enables state accumulation).
+
+---
+
+### BN-7 · eval() in ReviewerAgent [MEDIUM — security + correctness]
+
+**File:** `backend/agents/reviewer.py:95`
+
+```python
+return eval(clean) if clean.startswith("{") else {}
+```
+
+`eval()` on LLM output is a remote code execution vector. If Ollama is compromised or
+returns crafted output, this executes arbitrary Python.
+
+**Fix:** Replace with `json.loads()` and a try/except.
+
+**Expected savings:** 0 latency — correctness and security fix only.
+
+---
+
+### BN-8 · No connection pool sizing for PostgreSQL [MEDIUM]
+
+**File:** `backend/db/database.py`
+
+```python
+engine = create_async_engine(DATABASE_URL, echo=False)
+```
+
+asyncpg defaults to a pool of 5 connections. Under concurrent WebSocket sessions this
+will cause connection starvation.
+
+**Fix:** `create_async_engine(DATABASE_URL, pool_size=10, max_overflow=20)`.
+
+---
+
+### BN-9 · ContradictionAgent single-call on all papers [MEDIUM — 30–180s]
+
+**File:** `backend/agents/contradiction.py`
+
+Sends all 8 paper summaries in one prompt to REASONING_MODEL. This context is large
+and forces a lengthy response.
+
+**Fix:** 
+1. First find candidate pairs using vector similarity (cosine distance < 0.4 between abstracts)
+2. Only send similar pairs to LLM for contradiction analysis
+3. Reduces context and focuses the LLM on genuinely conflicting pairs
+
+**Expected savings:** 50–70% reduction in contradiction LLM call time.
+
+---
+
+### BN-10 · Graph stats query [LOW — but incorrect]
+
+**File:** `backend/memory/graph_store.py:252-265`
+
+```cypher
+MATCH (p:Paper) WITH count(p) as papers
+MATCH (c:Concept) WITH papers, count(c) as concepts
+MATCH (a:Author) WITH papers, concepts, count(a) as authors
+RETURN papers, concepts, authors
+```
+
+Three sequential MATCH scans in one query. Neo4j executes each MATCH independently.
+Should use three separate RETURN-aggregated counts via UNION or parallel subqueries.
+
+---
+
+## 4. Memory Bottlenecks
+
+| Component | Issue | Impact |
+|-----------|-------|--------|
+| `_llm_cache` in llm.py | Independent dict from `CacheManager` — two caches for same data | Duplicated memory |
+| `_read_cache` in graph_store.py | Third independent cache dict | Cache fragmentation |
+| ChromaDB embedded PersistentClient | Single-process — cannot scale horizontally | Scale limit |
+| No eviction scheduler | `evict_all_expired()` defined but never called | Memory grows unbounded |
+
+---
+
+## 5. Network Bottlenecks
+
+| Path | Calls per literature review | Latency |
+|------|-----------------------------|---------|
+| Ollama `/api/embeddings` | 20–400 sequential | 100ms–3s each |
+| Ollama `/api/chat` | 11–14 | 5–180s each |
+| arXiv API | 1 parallel | 1–3s |
+| Semantic Scholar API | 1 parallel | 1–3s |
+| OpenAlex API | 1 parallel | 1–2s |
+| Neo4j bolt | 3–6 | 10–50ms each |
+| PostgreSQL | 1–3 | 1–5ms each |
+
+**Total minimum wall time (optimized hardware, Qwen2.5:7b GPU):**
+- Search: 3s
+- Embedding (20 papers sequential): 20s  ← main bottleneck
+- Knowledge extraction (10 papers, 3-concurrent): 17s
+- Contradiction + Gap (parallel): 10s
+- Report writing (streaming): 60–120s
+- Plagiarism + Reflection (parallel): 5s
+- **Total: ~118–178 seconds**
+
+**Optimized (after fixes BN-1 through BN-4):**
+- Search: 3s
+- Embedding (batched, 8-concurrent): 3s
+- Knowledge extraction (cached + skip tiny, 5-concurrent): 8s
+- Contradiction (similarity-filtered pairs): 5s
+- Report (cached on repeat topic): 0s (cache hit) or 60s (miss)
+- **Total: ~79s (first run), ~19s (repeat run)**
+
+---
+
+## 6. Priority Matrix
+
+| Priority | Bottleneck | Effort | Impact | ROI |
+|----------|-----------|--------|--------|-----|
+| P1 | BN-7: eval() security fix | 1 line | Security | Immediate |
+| P2 | BN-5: persistent httpx client | 5 lines | 100–700ms | Very high |
+| P3 | BN-1: batch embeddings | 20 lines | 20–55s | Very high |
+| P4 | BN-3: wire LongTermMemory + CacheManager | 40 lines | 100% on repeat | Very high |
+| P5 | BN-4: skip LLM for tiny abstracts | 10 lines | 30–50% fewer LLM calls | High |
+| P6 | BN-6: move director import to module level | 3 lines | Correctness | High |
+| P7 | BN-8: PostgreSQL pool sizing | 2 lines | Stability | High |
+| P8 | BN-9: similarity-filter contradiction pairs | 30 lines | 50–70% contradiction speedup | Medium |
+| P9 | TD11: apply trace_agent decorators | 15 lines | Observability | Medium |
+| P10 | BN-2: compress report prompts | 20 lines | 20–30% report speedup | Medium |

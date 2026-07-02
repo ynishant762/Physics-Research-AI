@@ -1,0 +1,73 @@
+"""Differential equations benchmark dataset (Phase 16)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Dict, List
+
+from evaluation.datasets.physics_qa import BenchmarkItem
+
+
+def get_diff_eq_dataset() -> List[BenchmarkItem]:
+    return [
+        BenchmarkItem("de_001", "Solve dy/dx = ky.",
+            "y = Ce^(kx), exponential growth/decay solution",
+            "easy", "differential_equations",
+            {"type": "first_order_separable"}, ["ode", "exponential"]),
+        BenchmarkItem("de_002", "What is the general solution to the simple harmonic oscillator d²x/dt² + ω²x = 0?",
+            "x(t) = A cos(ωt) + B sin(ωt), or equivalently A cos(ωt + φ)",
+            "easy", "differential_equations",
+            {"type": "second_order_linear", "physics": "harmonic_oscillator"}, ["oscillator", "sho"]),
+        BenchmarkItem("de_003", "Solve the damped harmonic oscillator d²x/dt² + 2γdx/dt + ω₀²x = 0 for underdamping.",
+            "x(t) = e^(-γt)(A cos(ω_d t) + B sin(ω_d t)), where ω_d = √(ω₀²-γ²)",
+            "hard", "differential_equations",
+            {"type": "second_order", "physics": "damped_oscillator"}, ["oscillator", "damping"]),
+        BenchmarkItem("de_004", "State the heat equation.",
+            "∂u/∂t = α∇²u, where α is the thermal diffusivity",
+            "medium", "differential_equations",
+            {"type": "pde", "physics": "heat_diffusion"}, ["pde", "heat", "diffusion"]),
+        BenchmarkItem("de_005", "State the wave equation.",
+            "∂²u/∂t² = c²∇²u, where c is the wave speed",
+            "medium", "differential_equations",
+            {"type": "pde", "physics": "waves"}, ["pde", "wave"]),
+        BenchmarkItem("de_006", "Solve radioactive decay dN/dt = -λN.",
+            "N(t) = N₀e^(-λt), where λ is the decay constant",
+            "easy", "differential_equations",
+            {"type": "first_order_separable", "physics": "nuclear"}, ["decay", "nuclear"]),
+        BenchmarkItem("de_007", "What is Laplace's equation?",
+            "∇²φ = 0, the equation for a scalar field with no sources",
+            "medium", "differential_equations",
+            {"type": "pde", "physics": "electrostatics"}, ["laplace", "pde"]),
+        BenchmarkItem("de_008", "Solve the logistic equation dP/dt = rP(1 - P/K).",
+            "P(t) = K/(1 + (K/P₀ - 1)e^(-rt)), where K is carrying capacity",
+            "medium", "differential_equations",
+            {"type": "first_order_nonlinear"}, ["logistic", "population"]),
+        BenchmarkItem("de_009", "What is Euler's method for ODEs?",
+            "y_{n+1} = y_n + h·f(x_n, y_n), a first-order numerical integration scheme",
+            "easy", "differential_equations",
+            {"type": "numerical"}, ["euler", "numerical_ode"]),
+        BenchmarkItem("de_010", "What are the Navier-Stokes equations?",
+            "ρ(∂v/∂t + v·∇v) = -∇p + μ∇²v + f, describing viscous fluid motion",
+            "hard", "differential_equations",
+            {"type": "pde", "physics": "fluid_dynamics"}, ["navier_stokes", "fluid"]),
+        BenchmarkItem("de_011", "Solve the RLC circuit equation L d²q/dt² + R dq/dt + q/C = 0.",
+            "Overdamped, critically damped, or underdamped depending on R²-4L/C. Underdamped: q(t) = e^(-Rt/2L)(A cos(ω_d t) + B sin(ω_d t))",
+            "hard", "differential_equations",
+            {"type": "second_order", "physics": "circuits"}, ["rlc", "circuit"]),
+        BenchmarkItem("de_012", "What is the Schrödinger equation in 1D for a free particle?",
+            "iħ∂ψ/∂t = -(ħ²/2m)∂²ψ/∂x², with plane wave solutions ψ = Ae^i(kx-ωt)",
+            "hard", "differential_equations",
+            {"type": "pde", "physics": "quantum"}, ["schrodinger", "quantum"]),
+        BenchmarkItem("de_013", "What is the method of separation of variables?",
+            "Assume u(x,t) = X(x)T(t), substitute into PDE, separate terms to get ODEs for X and T independently",
+            "medium", "differential_equations",
+            {"type": "method"}, ["separation", "pde_method"]),
+        BenchmarkItem("de_014", "State Newton's law of cooling.",
+            "dT/dt = -k(T - T_env), solution T(t) = T_env + (T₀ - T_env)e^(-kt)",
+            "easy", "differential_equations",
+            {"type": "first_order_linear", "physics": "thermodynamics"}, ["cooling", "newton"]),
+        BenchmarkItem("de_015", "What is the Euler-Lagrange equation?",
+            "d/dt(∂L/∂q̇) - ∂L/∂q = 0, the equation of motion derived from the principle of stationary action",
+            "hard", "differential_equations",
+            {"type": "variational", "physics": "mechanics"}, ["lagrangian", "variational"]),
+    ]

@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhysicsAI — Autonomous research intelligence</title>
+  <meta name="description" content="Multi-agent AI platform for physics research: literature review, hypothesis generation, simulation, and verification.">
+
+  <!-- Bootstrap 5.3 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+        crossorigin="anonymous">
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <!-- Custom styles -->
+  <link rel="stylesheet" href="styles/main.css">
+
+  <style>
+    /* Landing-only overrides */
+    body { background: var(--bg); }
+
+    /* Hero canvas — fixed behind all hero content */
+    #hero-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;   /* clicks pass through to content */
+      z-index: 0;
+    }
+    .landing-hero > *:not(canvas) {
+      position: relative;
+      z-index: 1;
+    }
+
+    .section { padding: 80px 0; }
+    .section-label {
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--accent);
+      font-weight: 600;
+      display: block;
+      margin-bottom: 12px;
+    }
+
+    /* CTA section */
+    .cta-section {
+      background: linear-gradient(135deg, var(--surface-1) 0%, var(--surface-2) 100%);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 80px 24px;
+      text-align: center;
+    }
+
+    /* Footer */
+    footer {
+      padding: 28px 40px;
+      border-top: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: .8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Nav ───────────────────────────────────────────────────────── -->
+<nav class="landing-nav">
+  <span style="font-weight:700;font-size:1rem">
+    <i class="bi bi-atom text-accent me-2"></i>PhysicsAI
+  </span>
+  <div class="d-flex align-items-center gap-3">
+    <a href="#features" class="text-decoration-none" style="color:var(--text-secondary);font-size:.88rem">Features</a>
+    <a href="#stack"    class="text-decoration-none" style="color:var(--text-secondary);font-size:.88rem">Stack</a>
+    <a href="app.html"  class="btn btn-primary btn-sm px-4">Open app</a>
+  </div>
+</nav>
+
+<!-- ── Hero ──────────────────────────────────────────────────────── -->
+<section class="landing-hero">
+  <canvas id="hero-canvas"></canvas>
+  <div class="hero-eyebrow">
+    <i class="bi bi-stars"></i>
+    Powered by 12 specialized agents
+  </div>
+  <h1 class="hero-headline serif">
+    Autonomous research<br>intelligence for physics
+  </h1>
+  <p class="hero-sub">
+    Search the literature, generate hypotheses, verify derivations, and write
+    research papers — all through a unified AI research platform.
+  </p>
+  <div class="d-flex gap-3 flex-wrap justify-content-center">
+    <a href="app.html" class="btn btn-primary btn-lg px-5">Start researching</a>
+    <a href="#features" class="btn btn-outline-primary btn-lg px-5">See what it does</a>
+  </div>
+</section>
+
+<!-- ── Features ──────────────────────────────────────────────────── -->
+<section class="section" id="features">
+  <div class="container">
+    <span class="section-label text-center d-block">Capabilities</span>
+    <h2 class="text-center mb-5" style="font-size:1.7rem">Everything a physics researcher needs</h2>
+
+    <div class="feature-grid">
+
+      <div class="feature-card">
+        <div class="ficon"><i class="bi bi-book"></i></div>
+        <h5>Literature review</h5>
+        <p>Searches arXiv and your library, extracts concepts, finds contradictions and research gaps — in minutes.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="ficon"><i class="bi bi-lightbulb"></i></div>
+        <h5>Hypothesis generation</h5>
+        <p>Bridges concepts across domains, detects research frontiers, and proposes testable hypotheses with supporting evidence.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="ficon"><i class="bi bi-shield-check"></i></div>
+        <h5>Claim verification</h5>
+        <p>Checks any derivation or claim against your literature, flags inconsistencies, and rates confidence.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="ficon"><i class="bi bi-calculator"></i></div>
+        <h5>Math solver</h5>
+        <p>Extract equations from text or images, solve symbolically with SymPy, simplify, factor, and expand.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="ficon"><i class="bi bi-graph-up-arrow"></i></div>
+        <h5>Physics simulations</h5>
+        <p>Run classical, quantum, wave, and thermodynamics simulations with configurable parameters and visualized output.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="ficon"><i class="bi bi-mortarboard"></i></div>
+        <h5>Teaching agent</h5>
+        <p>Generates Socratic explanations, analogies, exercises, and custom learning paths for any physics concept.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="ficon"><i class="bi bi-pencil-square"></i></div>
+        <h5>Research notebook</h5>
+        <p>Persistent notes, equations, and observations — searchable, tagged, and linked to papers.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="ficon"><i class="bi bi-file-earmark-text"></i></div>
+        <h5>Report writing</h5>
+        <p>Generates structured research papers in Markdown or LaTeX from your findings and saved papers.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="ficon"><i class="bi bi-speedometer2"></i></div>
+        <h5>System dashboard</h5>
+        <p>Real-time metrics for all agents, models, retrieval performance, and knowledge graph stats.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── How it works ───────────────────────────────────────────────── -->
+<section class="section" style="background:var(--surface-1); border-top:1px solid var(--border); border-bottom:1px solid var(--border)">
+  <div class="container">
+    <span class="section-label text-center d-block">Architecture</span>
+    <h2 class="text-center mb-5" style="font-size:1.7rem">12 specialized agents working in concert</h2>
+    <div class="row g-4 justify-content-center">
+      <div class="col-md-4">
+        <div style="text-align:center; padding:24px">
+          <div style="font-size:2.5rem; color:var(--accent); margin-bottom:12px"><i class="bi bi-1-circle-fill"></i></div>
+          <h5>You describe a topic</h5>
+          <p class="text-secondary" style="font-size:.85rem">Enter a research question and choose your mode — literature review, hypothesis generation, or paper writing.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div style="text-align:center; padding:24px">
+          <div style="font-size:2.5rem; color:var(--accent); margin-bottom:12px"><i class="bi bi-2-circle-fill"></i></div>
+          <h5>Agents collaborate</h5>
+          <p class="text-secondary" style="font-size:.85rem">The director orchestrates search, reader, extraction, and reasoning agents — you watch them think in real time.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div style="text-align:center; padding:24px">
+          <div style="font-size:2.5rem; color:var(--accent); margin-bottom:12px"><i class="bi bi-3-circle-fill"></i></div>
+          <h5>You get research-grade output</h5>
+          <p class="text-secondary" style="font-size:.85rem">Structured reports, verified hypotheses, and cited findings — all traceable to source papers.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Stack ──────────────────────────────────────────────────────── -->
+<section class="section" id="stack">
+  <div class="container">
+    <span class="section-label text-center d-block">Built on</span>
+    <h2 class="text-center mb-5" style="font-size:1.7rem">Open-source stack, runs locally</h2>
+    <div class="stack-row">
+      <div class="stack-pill"><i class="bi bi-filetype-py"></i> Python 3.12</div>
+      <div class="stack-pill"><i class="bi bi-lightning"></i> FastAPI</div>
+      <div class="stack-pill"><i class="bi bi-database"></i> PostgreSQL 18</div>
+      <div class="stack-pill"><i class="bi bi-vector-pen"></i> ChromaDB</div>
+      <div class="stack-pill"><i class="bi bi-diagram-3"></i> Neo4j</div>
+      <div class="stack-pill"><i class="bi bi-robot"></i> Ollama</div>
+      <div class="stack-pill"><i class="bi bi-journals"></i> arXiv API</div>
+      <div class="stack-pill"><i class="bi bi-calculator"></i> SymPy</div>
+      <div class="stack-pill"><i class="bi bi-activity"></i> WebSockets</div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CTA ────────────────────────────────────────────────────────── -->
+<section class="cta-section">
+  <div class="container">
+    <h2 class="serif mb-3" style="font-size:2rem">Ready to accelerate your research?</h2>
+    <p class="text-secondary mb-4" style="font-size:1rem">Start a project, search the literature, and let the agents do the heavy lifting.</p>
+    <a href="app.html" class="btn btn-primary btn-lg px-6">Open the app</a>
+  </div>
+</section>
+
+<!-- ── Footer ─────────────────────────────────────────────────────── -->
+<footer>
+  <span><i class="bi bi-atom text-accent me-2"></i><strong>PhysicsAI</strong> — autonomous research platform</span>
+  <span>Backend: <a href="http://localhost:8000/docs" target="_blank" class="text-accent text-decoration-none">localhost:8000/docs</a></span>
+</footer>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc4s9bIOgUxi8T/jzmB4mKnBMBJEu7v6Q7wYY9Un3Mq"
+        crossorigin="anonymous"></script>
+
+<!-- Hero particle animation -->
+<script>
+(function () {
+  const canvas = document.getElementById('hero-canvas');
+  const ctx    = canvas.getContext('2d');
+  const ACCENT = '108,138,255';
+  let W, H, particles, mouse = { x: null, y: null };
+
+  // ── Resize ────────────────────────────────────────────────────────
+  function resize() {
+    const hero = canvas.parentElement;
+    W = canvas.width  = hero.offsetWidth;
+    H = canvas.height = hero.offsetHeight;
+    initParticles();
+  }
+
+  // ── Particle factory ──────────────────────────────────────────────
+  function mkParticle() {
+    const r = Math.random() * 1.5 + 0.4;
+    return {
+      x:   Math.random() * W,
+      y:   Math.random() * H,
+      r,
+      ox:  0, oy: 0,           // orbit offsets
+      orbitR: Math.random() * 60 + 20,
+      speed:  (Math.random() * 0.3 + 0.1) * (Math.random() < .5 ? 1 : -1),
+      angle:  Math.random() * Math.PI * 2,
+      alpha:  Math.random() * 0.5 + 0.15,
+      vx:     (Math.random() - .5) * 0.25,
+      vy:     (Math.random() - .5) * 0.25,
+      // connection threshold
+      linked: false,
+    };
+  }
+
+  function initParticles() {
+    const count = Math.min(Math.floor((W * H) / 9000), 120);
+    particles = Array.from({ length: count }, mkParticle);
+  }
+
+  // ── Draw one frame ────────────────────────────────────────────────
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Update + draw each particle
+    particles.forEach(p => {
+      p.angle += p.speed * 0.012;
+      p.x     += p.vx;
+      p.y     += p.vy;
+
+      // Wrap edges
+      if (p.x < -5) p.x = W + 5;
+      if (p.x > W + 5) p.x = -5;
+      if (p.y < -5) p.y = H + 5;
+      if (p.y > H + 5) p.y = -5;
+
+      // Mouse attraction — soft repulsion within 120px
+      if (mouse.x !== null) {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 120) {
+          const force = (120 - dist) / 120 * 0.6;
+          p.x += dx / dist * force;
+          p.y += dy / dist * force;
+        }
+      }
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${ACCENT},${p.alpha})`;
+      ctx.fill();
+    });
+
+    // Draw connecting lines between nearby particles
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const a = particles[i], b = particles[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 130) {
+          const opacity = (1 - dist / 130) * 0.18;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = `rgba(${ACCENT},${opacity})`;
+          ctx.lineWidth   = 0.8;
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Occasional shooting-star streaks
+    if (Math.random() < 0.002) spawnStreak();
+
+    requestAnimationFrame(draw);
+  }
+
+  // ── Shooting-star streaks ─────────────────────────────────────────
+  const streaks = [];
+  function spawnStreak() {
+    streaks.push({
+      x: Math.random() * W * 0.7,
+      y: Math.random() * H * 0.5,
+      len: Math.random() * 80 + 40,
+      speed: Math.random() * 4 + 3,
+      angle: Math.PI / 5 + (Math.random() - .5) * 0.3,
+      life: 1,
+    });
+  }
+
+  // Draw streaks inside the main loop via a second rAF layer
+  (function streakLoop() {
+    for (let i = streaks.length - 1; i >= 0; i--) {
+      const s = streaks[i];
+      s.x   += Math.cos(s.angle) * s.speed;
+      s.y   += Math.sin(s.angle) * s.speed;
+      s.life -= 0.03;
+      if (s.life <= 0) { streaks.splice(i, 1); continue; }
+      const grad = ctx.createLinearGradient(
+        s.x, s.y,
+        s.x - Math.cos(s.angle) * s.len,
+        s.y - Math.sin(s.angle) * s.len
+      );
+      grad.addColorStop(0, `rgba(${ACCENT},${s.life * 0.8})`);
+      grad.addColorStop(1, `rgba(${ACCENT},0)`);
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x - Math.cos(s.angle) * s.len, s.y - Math.sin(s.angle) * s.len);
+      ctx.strokeStyle = grad;
+      ctx.lineWidth   = 1.5;
+      ctx.stroke();
+    }
+    requestAnimationFrame(streakLoop);
+  })();
+
+  // ── Mouse tracking ────────────────────────────────────────────────
+  document.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+  });
+  document.addEventListener('mouseleave', () => { mouse.x = null; });
+
+  // ── Boot ──────────────────────────────────────────────────────────
+  window.addEventListener('resize', resize);
+  resize();
+  draw();
+})();
+</script>
+</body>
+</html>

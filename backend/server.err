@@ -1,0 +1,278 @@
+INFO:     Started server process [25128]
+INFO:     Waiting for application startup.
+[32m2026-06-23 16:26:44.915[0m | [1mINFO    [0m | [36mmain[0m:[36mlifespan[0m:[36m32[0m - [1m\U0001f52c PhysicsResearch AI starting up...[0m
+[32m2026-06-23 16:26:45.190[0m | [1mINFO    [0m | [36mmemory.vector_store[0m:[36minitialize[0m:[36m92[0m - [1m\u2705 ChromaDB initialized[0m
+[32m2026-06-23 16:26:57.424[0m | [1mINFO    [0m | [36mmemory.graph_store[0m:[36minitialize[0m:[36m24[0m - [1m\u2705 Neo4j initialized[0m
+[32m2026-06-23 16:26:57.427[0m | [1mINFO    [0m | [36mmain[0m:[36mlifespan[0m:[36m39[0m - [1m\u2705 All services initialized[0m
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     ('127.0.0.1', 53168) - "WebSocket /ws/client_1782212595941" [accepted]
+[32m2026-06-23 16:33:16.368[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782212595941[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 57709) - "WebSocket /ws/client_1782212595926" [accepted]
+[32m2026-06-23 16:33:16.408[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782212595926[0m
+INFO:     connection open
+[32m2026-06-23 16:33:40.731[0m | [1mINFO    [0m | [36magents.director[0m:[36mhandle[0m:[36m67[0m - [1mDirector received action=literature_review[0m
+Task exception was never retrieved
+future: <Task finished name='Task-28' coro=<ResearchDirector.handle() done, defined at C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\agents\director.py:62> exception=ServiceUnavailable("Couldn't connect to localhost:7687 (resolved to ('[::1]:7687', '127.0.0.1:7687')):\nFailed to establish connection to ResolvedIPv6Address(('::1', 7687, 0, 0)) (reason [WinError 1225] The remote computer refused the network connection)\nFailed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7687)) (reason [WinError 1225] The remote computer refused the network connection)")>
+Traceback (most recent call last):
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async_compat\network\_bolt_socket.py", line 204, in _connect_secure
+    await wait_for(loop.sock_connect(s, resolved_address), timeout)
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\proactor_events.py", line 729, in sock_connect
+    return await self._proactor.connect(sock, address)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\windows_events.py", line 803, in _poll
+    value = callback(transferred, key, ov)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\windows_events.py", line 599, in finish_connect
+    ov.getresult()
+ConnectionRefusedError: [WinError 1225] The remote computer refused the network connection
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async_compat\network\_bolt_socket.py", line 414, in connect
+    s = await cls._connect_secure(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async_compat\network\_bolt_socket.py", line 275, in _connect_secure
+    raise ServiceUnavailable(
+neo4j.exceptions.ServiceUnavailable: Failed to establish connection to ResolvedIPv6Address(('::1', 7687, 0, 0)) (reason [WinError 1225] The remote computer refused the network connection)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\agents\director.py", line 70, in handle
+    await self.run_literature_review(payload)
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\agents\director.py", line 121, in run_literature_review
+    papers = await agent.search(topic, project_id=project_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\agents\search.py", line 58, in search
+    await self.graph_store.add_paper(
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\memory\graph_store.py", line 48, in add_paper
+    await session.run(
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async\work\session.py", line 306, in run
+    await self._connect(self._config.default_access_mode)
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async\work\session.py", line 130, in _connect
+    await super()._connect(
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async\work\workspace.py", line 184, in _connect
+    self._connection = await self._pool.acquire(**acquire_kwargs_)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async\io\_pool.py", line 599, in acquire
+    return await self._acquire(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async\io\_pool.py", line 349, in _acquire
+    return await connection_creator()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async\io\_pool.py", line 172, in connection_creator
+    connection = await self.opener(
+                 ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async\io\_pool.py", line 562, in opener
+    return await AsyncBolt.open(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async\io\_bolt.py", line 445, in open
+    s, protocol_version, handshake, data = await AsyncBoltSocket.connect(
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\nishant\Downloads\physics-research-ai\arxiv-agent\backend\.venv\Lib\site-packages\neo4j\_async_compat\network\_bolt_socket.py", line 459, in connect
+    raise ServiceUnavailable(
+neo4j.exceptions.ServiceUnavailable: Couldn't connect to localhost:7687 (resolved to ('[::1]:7687', '127.0.0.1:7687')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7687, 0, 0)) (reason [WinError 1225] The remote computer refused the network connection)
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7687)) (reason [WinError 1225] The remote computer refused the network connection)
+[32m2026-06-23 18:04:25.249[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782212595941[0m
+INFO:     connection closed
+[32m2026-06-23 18:04:25.265[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782212595926[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 56806) - "WebSocket /ws/client_1782218069398" [accepted]
+[32m2026-06-23 18:04:30.133[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782218069398[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 56785) - "WebSocket /ws/client_1782218069317" [accepted]
+[32m2026-06-23 18:04:30.167[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782218069317[0m
+INFO:     connection open
+[32m2026-06-23 18:14:31.146[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782218069317[0m
+INFO:     connection closed
+[32m2026-06-23 18:14:31.150[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782218069398[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 52220) - "WebSocket /ws/client_1782219000377" [accepted]
+[32m2026-06-23 18:20:00.963[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782219000377[0m
+INFO:     connection open
+[32m2026-06-23 18:20:00.990[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782219000377[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 64362) - "WebSocket /ws/client_1782219000448" [accepted]
+[32m2026-06-23 18:20:01.008[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782219000448[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 49903) - "WebSocket /ws/client_1782219000377" [accepted]
+[32m2026-06-23 18:20:01.075[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782219000377[0m
+INFO:     connection open
+[32m2026-06-23 18:20:02.038[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782219000377[0m
+INFO:     connection closed
+[32m2026-06-23 20:52:47.597[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782219000448[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 54607) - "WebSocket /ws/client_1782219000448" [accepted]
+[32m2026-06-23 20:52:52.714[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782219000448[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 59517) - "WebSocket /ws/client_1782219000377" [accepted]
+[32m2026-06-23 20:52:52.855[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782219000377[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 57609) - "WebSocket /ws/client_1782219000377" [accepted]
+[32m2026-06-23 20:52:52.921[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782219000377[0m
+INFO:     connection open
+[32m2026-06-23 20:52:54.044[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782219000377[0m
+[32m2026-06-23 20:52:54.047[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782219000448[0m
+INFO:     connection closed
+[32m2026-06-23 20:52:54.051[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782219000377[0m
+INFO:     connection closed
+INFO:     connection closed
+INFO:     ('127.0.0.1', 54715) - "WebSocket /ws/client_1782228174702" [accepted]
+[32m2026-06-23 20:52:55.123[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782228174702[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 62488) - "WebSocket /ws/client_1782228174617" [accepted]
+[32m2026-06-23 20:52:55.144[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782228174617[0m
+INFO:     connection open
+[32m2026-06-23 21:01:09.101[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782228174617[0m
+INFO:     connection closed
+[32m2026-06-23 21:01:09.306[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782228174702[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 53725) - "WebSocket /ws/client_1782228671658" [accepted]
+[32m2026-06-23 21:01:12.087[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782228671658[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 57695) - "WebSocket /ws/client_1782228671505" [accepted]
+[32m2026-06-23 21:01:12.114[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782228671505[0m
+INFO:     connection open
+Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost(None)>
+Traceback (most recent call last):
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\events.py", line 88, in _run
+    self._context.run(self._callback, *self._args)
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost(None)>
+Traceback (most recent call last):
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\events.py", line 88, in _run
+    self._context.run(self._callback, *self._args)
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+[32m2026-06-23 22:45:49.208[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782228671505[0m
+INFO:     connection closed
+[32m2026-06-23 22:45:49.211[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782228671658[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 50454) - "WebSocket /ws/client_1782234958601" [accepted]
+[32m2026-06-23 22:45:59.032[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782234958601[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 53962) - "WebSocket /ws/client_1782234958649" [accepted]
+[32m2026-06-23 22:45:59.078[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782234958649[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 51006) - "WebSocket /ws/client_1782234958601" [accepted]
+[32m2026-06-23 22:45:59.094[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782234958601[0m
+INFO:     connection open
+[32m2026-06-23 22:45:59.115[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782234958601[0m
+INFO:     connection closed
+[32m2026-06-23 23:45:43.257[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782234958601[0m
+INFO:     connection closed
+[32m2026-06-23 23:45:43.332[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782234958649[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 55573) - "WebSocket /ws/client_1782238546127" [accepted]
+[32m2026-06-23 23:45:46.641[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782238546127[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 60471) - "WebSocket /ws/client_1782238546017" [accepted]
+[32m2026-06-23 23:45:46.669[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782238546017[0m
+INFO:     connection open
+[32m2026-06-23 23:49:11.720[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782238546017[0m
+INFO:     connection closed
+[32m2026-06-23 23:49:25.269[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782238546127[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 59306) - "WebSocket /ws/client_1782238768493" [accepted]
+[32m2026-06-23 23:49:28.965[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782238768493[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 59922) - "WebSocket /ws/client_1782238768411" [accepted]
+[32m2026-06-23 23:49:29.007[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782238768411[0m
+INFO:     connection open
+[32m2026-06-23 23:49:30.195[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782238768411[0m
+INFO:     connection closed
+[32m2026-06-23 23:51:22.133[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782238768493[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 60768) - "WebSocket /ws/client_1782238887460" [accepted]
+[32m2026-06-23 23:51:27.942[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782238887460[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 64233) - "WebSocket /ws/client_1782238887063" [accepted]
+[32m2026-06-23 23:51:27.962[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782238887063[0m
+INFO:     connection open
+[32m2026-06-24 02:47:43.508[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782238887063[0m
+INFO:     connection closed
+[32m2026-06-24 02:47:43.516[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782238887460[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 51060) - "WebSocket /ws/client_1782249469156" [accepted]
+[32m2026-06-24 02:47:49.601[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782249469156[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 49899) - "WebSocket /ws/client_1782249469110" [accepted]
+[32m2026-06-24 02:47:49.625[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782249469110[0m
+INFO:     connection open
+[32m2026-06-24 03:00:06.558[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782249469110[0m
+[32m2026-06-24 03:00:06.559[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782249469156[0m
+INFO:     connection closed
+INFO:     connection closed
+INFO:     ('127.0.0.1', 54298) - "WebSocket /ws/client_1782250207951" [accepted]
+[32m2026-06-24 03:00:08.357[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782250207951[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 52277) - "WebSocket /ws/client_1782250207906" [accepted]
+[32m2026-06-24 03:00:08.375[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782250207906[0m
+INFO:     connection open
+[32m2026-06-24 03:00:10.327[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782250207906[0m
+INFO:     connection closed
+[32m2026-06-24 03:21:01.276[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782250207951[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 64257) - "WebSocket /ws/client_1782255133817" [accepted]
+[32m2026-06-24 04:22:14.257[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782255133817[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 55024) - "WebSocket /ws/client_1782255133479" [accepted]
+[32m2026-06-24 04:22:14.298[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782255133479[0m
+INFO:     connection open
+[32m2026-06-24 04:22:15.230[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782255133817[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 53510) - "WebSocket /ws/client_1782255133817" [accepted]
+[32m2026-06-24 04:22:15.252[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782255133817[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 49907) - "WebSocket /ws/client_1782255133479" [accepted]
+[32m2026-06-24 04:22:15.270[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782255133479[0m
+INFO:     connection open
+[32m2026-06-24 04:22:15.311[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782255133479[0m
+INFO:     connection closed
+[32m2026-06-24 04:22:24.660[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782255133479[0m
+INFO:     connection closed
+[32m2026-06-24 04:22:24.679[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782255133817[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 51149) - "WebSocket /ws/client_1782255145253" [accepted]
+[32m2026-06-24 04:22:26.458[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782255145253[0m
+INFO:     connection open
+[32m2026-06-24 04:22:26.781[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782255145253[0m
+INFO:     connection closed
+INFO:     ('127.0.0.1', 52361) - "WebSocket /ws/client_1782255147064" [accepted]
+[32m2026-06-24 04:22:27.460[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782255147064[0m
+INFO:     connection open
+INFO:     ('127.0.0.1', 54401) - "WebSocket /ws/client_1782255147044" [accepted]
+[32m2026-06-24 04:22:27.483[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mconnect[0m:[36m16[0m - [1mWS connected: client_1782255147044[0m
+INFO:     connection open
+Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost(None)>
+Traceback (most recent call last):
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\events.py", line 88, in _run
+    self._context.run(self._callback, *self._args)
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+[32m2026-06-24 04:49:32.165[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782255147044[0m
+INFO:     connection closed
+Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost(None)>
+Traceback (most recent call last):
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\events.py", line 88, in _run
+    self._context.run(self._callback, *self._args)
+  File "C:\Users\nishant\AppData\Local\Programs\Python\Python312\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+[32m2026-06-24 04:49:32.169[0m | [1mINFO    [0m | [36mapi.websocket[0m:[36mdisconnect[0m:[36m20[0m - [1mWS disconnected: client_1782255147064[0m
+INFO:     connection closed
