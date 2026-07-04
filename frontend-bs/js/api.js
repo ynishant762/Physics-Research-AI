@@ -194,3 +194,11 @@ export const curator = {
   unwatch:     (watchId)          => del(`/api/curator/watch/${watchId}`),
   status:      ()                 => get("/api/curator/status"),
 };
+
+// ─── Physics Engine ───────────────────────────────────────────────────────────
+export const physics = {
+  tools:    ()                          => get("/api/physics/tools"),
+  tool:     (name)                      => get(`/api/physics/tools/${encodeURIComponent(name)}`),
+  simulate: (query, parameters = {})    => post("/api/physics/simulate", { query, parameters }),
+  solve:    (equation_type, parameters) => post("/api/physics/solve", { equation_type, parameters }),
+};

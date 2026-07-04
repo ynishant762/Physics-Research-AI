@@ -44,6 +44,8 @@ from api.plugins import router as plugins_router
 from api.feedback import router as feedback_router
 from api.reporting import router as reporting_router
 from api.dashboard import router as dashboard_router
+from api.physics import router as physics_router
+from api.ingester import router as ingester_router
 from api.websocket import ConnectionManager
 from monitoring.middleware import RequestTimingMiddleware
 from monitoring.telemetry import get_metrics
@@ -52,6 +54,7 @@ from monitoring.log_buffer import loguru_sink
 from cache.manager import get_cache
 from utils.model_router import get_router
 from services.curator import BackgroundCurator
+from services.knowledge_ingester import KnowledgeIngester
 
 
 manager = ConnectionManager()
@@ -122,10 +125,19 @@ async def lifespan(app: FastAPI):
     )
     app.state.curator = curator
     await curator.start()
+    # Start multi-phase continuous knowledge ingester (papers + web + graph + world model)
+    ingester = KnowledgeIngester(
+        vector_store=app.state.vector_store,
+        graph_store=app.state.graph_store,
+        ws_manager=manager,
+    )
+    app.state.ingester = ingester
+    await ingester.start()
     logger.info("All services initialized")
     yield
     logger.info("Shutting down...")
     await curator.stop()
+    await ingester.stop()
 
 
 app = FastAPI(
@@ -178,6 +190,8 @@ app.include_router(plugins_router,     prefix="/api/plugins",     tags=["Plugins
 app.include_router(feedback_router,    prefix="/api/feedback",    tags=["Feedback"])
 app.include_router(reporting_router,   prefix="/api/reporting",   tags=["Reporting"])
 app.include_router(dashboard_router,   prefix="/api/dashboard",   tags=["Dashboard"])
+app.include_router(physics_router,   prefix="/api",   tags=["physics"])
+app.include_router(ingester_router,  prefix="/api/ingester", tags=["Ingester"])
 app.include_router(system_router, prefix="/api", tags=["System"])
 
 

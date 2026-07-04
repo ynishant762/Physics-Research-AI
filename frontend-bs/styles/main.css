@@ -8,19 +8,34 @@
 
 /* ─── Tokens ──────────────────────────────────────────────── */
 :root {
-  --bg:            #0d0f14;
-  --surface-1:     #151820;
-  --surface-2:     #1e2230;
-  --surface-3:     #252a3a;
-  --text-primary:  #e8eaf0;
-  --text-secondary:#8b90a0;
-  --accent:        #6c8aff;
-  --accent-dim:    rgba(108,138,255,.15);
-  --accent-hover:  #8aa4ff;
-  --border:        rgba(255,255,255,.07);
+  /* ── Background surfaces (warm dark) ── */
+  --bg-page:       #131211;
+  --bg-surface-1:  #1c1917;
+  --bg-surface-2:  #231f1b;
+  --bg-surface-3:  #2c2622;
+
+  /* ── Text ── */
+  --text-primary:  #f5f0eb;
+  --text-secondary:#9c9188;
+
+  /* ── Accent — amber/copper ── */
+  --accent:        #d97b3f;
+  --accent-dim:    rgba(217,123,63,.15);
+  --accent-hover:  #e8944f;
+
+  /* ── Semantic ── */
+  --border:        rgba(255,255,255,.06);
   --success:       #4caf80;
   --warning:       #f0a040;
   --danger:        #f05555;
+
+  /* ── Backwards compat aliases (existing code uses these names) ── */
+  --bg:            var(--bg-page);
+  --surface-1:     var(--bg-surface-1);
+  --surface-2:     var(--bg-surface-2);
+  --surface-3:     var(--bg-surface-3);
+
+  /* ── Layout ── */
   --radius:        12px;
   --radius-sm:     8px;
   --sidebar-w:     240px;
@@ -329,7 +344,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 .chat-msg.user .chat-bubble {
   background: var(--accent-dim);
-  border: 1px solid rgba(108,138,255,.25);
+  border: 1px solid rgba(217,123,63,.25);
 }
 .chat-bubble.streaming::after {
   content: "▋";
@@ -414,7 +429,7 @@ h1, h2, h3, h4, h5, h6 {
 .badge-pass     { background: rgba(76,175,128,.15); color: var(--success); }
 .badge-fail     { background: rgba(240,85,85,.15); color: var(--danger); }
 .badge-uncertain{ background: rgba(240,160,64,.15); color: var(--warning); }
-.badge-running  { background: rgba(108,138,255,.15); color: var(--accent); }
+.badge-running  { background: rgba(217,123,63,.15); color: var(--accent); }
 
 /* ─── Tabs ────────────────────────────────────────────────── */
 .nav-tabs { border-color: var(--border); }
@@ -470,7 +485,7 @@ h1, h2, h3, h4, h5, h6 {
   justify-content: space-between;
   position: sticky;
   top: 0; z-index: 200;
-  background: rgba(13,15,20,.85);
+  background: rgba(19,18,17,.85);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
@@ -489,7 +504,7 @@ h1, h2, h3, h4, h5, h6 {
   content: "";
   position: absolute;
   width: 600px; height: 600px;
-  background: radial-gradient(ellipse at center, rgba(108,138,255,.12) 0%, transparent 70%);
+  background: radial-gradient(ellipse at center, rgba(217,123,63,.12) 0%, transparent 70%);
   top: 50%; left: 50%;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -500,7 +515,7 @@ h1, h2, h3, h4, h5, h6 {
   gap: 8px;
   background: var(--accent-dim);
   color: var(--accent);
-  border: 1px solid rgba(108,138,255,.25);
+  border: 1px solid rgba(217,123,63,.25);
   border-radius: 20px;
   padding: 5px 14px;
   font-size: .78rem;

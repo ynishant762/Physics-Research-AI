@@ -46,7 +46,7 @@
 
     /* CTA section */
     .cta-section {
-      background: linear-gradient(135deg, var(--surface-1) 0%, var(--surface-2) 100%);
+      background: var(--bg-surface-1);
       border-top: 1px solid var(--border);
       border-bottom: 1px solid var(--border);
       padding: 80px 24px;
@@ -233,7 +233,7 @@
 
 <!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc4s9bIOgUxi8T/jzmB4mKnBMBJEu7v6Q7wYY9Un3Mq"
+        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
         crossorigin="anonymous"></script>
 
 <!-- Hero particle animation -->
@@ -241,7 +241,7 @@
 (function () {
   const canvas = document.getElementById('hero-canvas');
   const ctx    = canvas.getContext('2d');
-  const ACCENT = '108,138,255';
+  const ACCENT = '217,123,63';
   let W, H, particles, mouse = { x: null, y: null };
 
   // ── Resize ────────────────────────────────────────────────────────
