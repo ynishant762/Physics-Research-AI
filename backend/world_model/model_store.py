@@ -311,6 +311,41 @@ class WorldModelStore:
                  "status": r[7], "created_at": r[8].isoformat() if r[8] else None}
                 for r in rows]
 
+    async def update_hypothesis_status(
+        self,
+        hypothesis_id: int,
+        status: str,
+        notes: str = "",
+    ) -> Optional[Dict[str, Any]]:
+        """Update a hypothesis status (confirmed/rejected/partial/generated) and return it."""
+        await _ensure_tables()
+        valid = {"confirmed", "rejected", "partial", "generated", "validated", "refuted"}
+        if status not in valid:
+            raise ValueError(f"Invalid status '{status}'. Must be one of: {valid}")
+        async with AsyncSessionLocal() as session:
+            row = (await session.execute(
+                sa_text("""
+                    UPDATE wm_hypotheses
+                    SET status = :status,
+                        evidence = evidence || CAST(:note AS jsonb)
+                    WHERE id = :id
+                    RETURNING id, title, hypothesis, concepts, domains, plausibility,
+                              novelty_score, status, created_at
+                """),
+                {"status": status, "id": hypothesis_id,
+                 "note": json.dumps([notes]) if notes else "[]"},
+            )).fetchone()
+            await session.commit()
+        if not row:
+            return None
+        return {
+            "id": row[0], "title": row[1], "hypothesis": row[2],
+            "concepts": row[3] or [], "domains": row[4] or [],
+            "plausibility": row[5], "novelty_score": row[6],
+            "status": row[7],
+            "created_at": row[8].isoformat() if row[8] else None,
+        }
+
     # ── Summary ────────────────────────────────────────────────────────────────
 
     async def get_summary(self) -> Dict[str, Any]:

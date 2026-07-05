@@ -288,3 +288,326 @@ class GraphStore:
         stats = await _neo4j_cb.call(_read, fallback={"papers": 0, "concepts": 0, "authors": 0}) or {}
         _rc_set(cache_key, stats)
         return stats
+
+    # ── Equation nodes ─────────────────────────────────────────────────────────
+
+    async def add_equation_node(
+        self,
+        paper_id: str,
+        latex: str,
+        equation_type: str = "algebraic",
+        domain: str = "",
+        complexity: float = 0.0,
+    ) -> None:
+        """Create an Equation node and link it to the parent Paper."""
+        if not self.driver or not latex.strip():
+            return
+        eq_id = f"eq:{paper_id}:{hash(latex) & 0xFFFFFFFF}"
+
+        async def _write():
+            async with self.driver.session() as session:
+                await session.run(
+                    """
+                    MERGE (e:Equation {id: $eq_id})
+                    SET e.latex = $latex,
+                        e.equation_type = $etype,
+                        e.domain = $domain,
+                        e.complexity = $complexity
+                    WITH e
+                    MATCH (p:Paper {id: $paper_id})
+                    MERGE (p)-[:HAS_EQUATION]->(e)
+                    """,
+                    eq_id=eq_id, latex=latex[:500], etype=equation_type,
+                    domain=domain, complexity=complexity, paper_id=paper_id,
+                )
+
+        await _neo4j_cb.call(_write, fallback=None, max_retries=1)
+
+    # ── Claim nodes ────────────────────────────────────────────────────────────
+
+    async def add_claim_node(
+        self,
+        paper_id: str,
+        claim_text: str,
+        claim_type: str = "observation",
+        confidence: float = 0.5,
+    ) -> None:
+        """Create a Claim node and link it to the parent Paper."""
+        if not self.driver or not claim_text.strip():
+            return
+        claim_id = f"claim:{paper_id}:{hash(claim_text) & 0xFFFFFFFF}"
+
+        async def _write():
+            async with self.driver.session() as session:
+                await session.run(
+                    """
+                    MERGE (c:Claim {id: $claim_id})
+                    SET c.text = $text,
+                        c.claim_type = $ctype,
+                        c.confidence = $conf
+                    WITH c
+                    MATCH (p:Paper {id: $paper_id})
+                    MERGE (p)-[:MAKES_CLAIM]->(c)
+                    """,
+                    claim_id=claim_id, text=claim_text[:500],
+                    ctype=claim_type, conf=confidence, paper_id=paper_id,
+                )
+
+        await _neo4j_cb.call(_write, fallback=None, max_retries=1)
+
+    # ── Contradiction edges ────────────────────────────────────────────────────
+
+    async def add_contradiction(
+        self,
+        paper_a_id: str,
+        paper_b_id: str,
+        topic: str = "",
+        severity: float = 0.5,
+        description: str = "",
+    ) -> None:
+        """Add a CONTRADICTS edge between two Paper nodes."""
+        if not self.driver:
+            return
+
+        async def _write():
+            async with self.driver.session() as session:
+                await session.run(
+                    """
+                    MATCH (a:Paper {id: $aid}), (b:Paper {id: $bid})
+                    MERGE (a)-[r:CONTRADICTS]->(b)
+                    SET r.topic = $topic,
+                        r.severity = $severity,
+                        r.description = $desc
+                    """,
+                    aid=paper_a_id, bid=paper_b_id,
+                    topic=topic, severity=severity, desc=description[:300],
+                )
+
+        await _neo4j_cb.call(_write, fallback=None, max_retries=1)
+        # Invalidate stats cache
+        _read_cache.pop("stats:graph", None)
+
+    # ── Analogy edges ──────────────────────────────────────────────────────────
+
+    async def add_analogy(
+        self,
+        concept_a: str,
+        concept_b: str,
+        description: str = "",
+        strength: float = 0.7,
+        domain_a: str = "",
+        domain_b: str = "",
+    ) -> None:
+        """Add an ANALOGOUS_TO edge between two Concept nodes."""
+        if not self.driver:
+            return
+
+        async def _write():
+            async with self.driver.session() as session:
+                await session.run(
+                    """
+                    MERGE (a:Concept {name: $ca})
+                    SET a.domain = COALESCE(a.domain, $da)
+                    MERGE (b:Concept {name: $cb})
+                    SET b.domain = COALESCE(b.domain, $db)
+                    MERGE (a)-[r:ANALOGOUS_TO]->(b)
+                    SET r.description = $desc,
+                        r.strength = $strength
+                    """,
+                    ca=concept_a, cb=concept_b,
+                    da=domain_a, db=domain_b,
+                    desc=description[:300], strength=strength,
+                )
+
+        await _neo4j_cb.call(_write, fallback=None, max_retries=1)
+
+    # ── GraphRAG 2-hop neighborhood ────────────────────────────────────────────
+
+    @trace_db("neo4j", "neighbors_batch")
+    async def get_neighbors_batch(
+        self, paper_ids: List[str], depth: int = 2
+    ) -> List[Dict]:
+        """
+        Return all papers reachable within `depth` hops from any of the given
+        paper IDs via CITES, COVERS (shared concept), or CONTRADICTS edges.
+
+        Used by the GraphRAG retriever to expand a vector-search result set.
+        """
+        if not self.driver or not paper_ids:
+            return []
+
+        cache_key = f"nbr:{','.join(sorted(paper_ids[:5]))}:{depth}"
+        cached = _rc_get(cache_key)
+        if cached is not None:
+            return cached
+
+        async def _read():
+            async with self.driver.session() as session:
+                result = await session.run(
+                    """
+                    UNWIND $ids AS seed_id
+                    MATCH (seed:Paper {id: seed_id})
+                    CALL {
+                        WITH seed
+                        MATCH (seed)-[:CITES|COVERS*1..$depth]-(neighbor:Paper)
+                        RETURN neighbor
+                        UNION
+                        WITH seed
+                        MATCH (seed)-[:CONTRADICTS]-(neighbor:Paper)
+                        RETURN neighbor
+                    }
+                    WITH DISTINCT neighbor
+                    WHERE NOT neighbor.id IN $ids
+                    RETURN neighbor.id AS id,
+                           neighbor.title AS title,
+                           neighbor.year AS year
+                    LIMIT 40
+                    """,
+                    ids=list(paper_ids), depth=depth,
+                )
+                return [
+                    {"id": r["id"], "title": r["title"] or "", "year": r["year"] or 0}
+                    async for r in result
+                    if r["id"]
+                ]
+
+        rows = await _neo4j_cb.call(_read, fallback=[]) or []
+        _rc_set(cache_key, rows)
+        return rows
+
+    # ── Contradiction queries ──────────────────────────────────────────────────
+
+    async def get_contradictions(
+        self, topic: Optional[str] = None, limit: int = 20
+    ) -> List[Dict]:
+        """Return pairs of papers linked by CONTRADICTS, optionally filtered by topic."""
+        if not self.driver:
+            return []
+
+        cache_key = f"contradictions:{topic or 'all'}:{limit}"
+        cached = _rc_get(cache_key)
+        if cached is not None:
+            return cached
+
+        async def _read():
+            async with self.driver.session() as session:
+                if topic:
+                    result = await session.run(
+                        """
+                        MATCH (a:Paper)-[r:CONTRADICTS]->(b:Paper)
+                        WHERE toLower(r.topic) CONTAINS toLower($topic)
+                        RETURN a.id AS paper_a, a.title AS title_a,
+                               b.id AS paper_b, b.title AS title_b,
+                               r.topic AS topic, r.severity AS severity,
+                               r.description AS description
+                        ORDER BY r.severity DESC
+                        LIMIT $lim
+                        """,
+                        topic=topic, lim=limit,
+                    )
+                else:
+                    result = await session.run(
+                        """
+                        MATCH (a:Paper)-[r:CONTRADICTS]->(b:Paper)
+                        RETURN a.id AS paper_a, a.title AS title_a,
+                               b.id AS paper_b, b.title AS title_b,
+                               r.topic AS topic, r.severity AS severity,
+                               r.description AS description
+                        ORDER BY r.severity DESC
+                        LIMIT $lim
+                        """,
+                        lim=limit,
+                    )
+                return [
+                    {
+                        "paper_a": r["paper_a"], "title_a": r["title_a"],
+                        "paper_b": r["paper_b"], "title_b": r["title_b"],
+                        "topic": r["topic"], "severity": r["severity"],
+                        "description": r["description"],
+                    }
+                    async for r in result
+                ]
+
+        rows = await _neo4j_cb.call(_read, fallback=[]) or []
+        _rc_set(cache_key, rows)
+        return rows
+
+    # ── Analogy queries ────────────────────────────────────────────────────────
+
+    async def get_analogies(
+        self, concept: Optional[str] = None, limit: int = 20
+    ) -> List[Dict]:
+        """Return ANALOGOUS_TO edges, optionally filtered by one concept name."""
+        if not self.driver:
+            return []
+
+        cache_key = f"analogies:{concept or 'all'}:{limit}"
+        cached = _rc_get(cache_key)
+        if cached is not None:
+            return cached
+
+        async def _read():
+            async with self.driver.session() as session:
+                if concept:
+                    result = await session.run(
+                        """
+                        MATCH (a:Concept)-[r:ANALOGOUS_TO]->(b:Concept)
+                        WHERE toLower(a.name) CONTAINS toLower($concept)
+                           OR toLower(b.name) CONTAINS toLower($concept)
+                        RETURN a.name AS concept_a, b.name AS concept_b,
+                               r.description AS description, r.strength AS strength
+                        ORDER BY r.strength DESC
+                        LIMIT $lim
+                        """,
+                        concept=concept, lim=limit,
+                    )
+                else:
+                    result = await session.run(
+                        """
+                        MATCH (a:Concept)-[r:ANALOGOUS_TO]->(b:Concept)
+                        RETURN a.name AS concept_a, b.name AS concept_b,
+                               r.description AS description, r.strength AS strength
+                        ORDER BY r.strength DESC
+                        LIMIT $lim
+                        """,
+                        lim=limit,
+                    )
+                return [
+                    {
+                        "concept_a": r["concept_a"], "concept_b": r["concept_b"],
+                        "description": r["description"], "strength": r["strength"],
+                    }
+                    async for r in result
+                ]
+
+        rows = await _neo4j_cb.call(_read, fallback=[]) or []
+        _rc_set(cache_key, rows)
+        return rows
+
+    # ── Concept path ───────────────────────────────────────────────────────────
+
+    async def get_concept_path(
+        self, concept_a: str, concept_b: str, max_depth: int = 4
+    ) -> List[str]:
+        """Return the shortest concept-level path between two concepts (names only)."""
+        if not self.driver:
+            return []
+
+        async def _read():
+            async with self.driver.session() as session:
+                result = await session.run(
+                    """
+                    MATCH path = shortestPath(
+                        (a:Concept {name: $ca})-[*1..$depth]-(b:Concept {name: $cb})
+                    )
+                    RETURN [n IN nodes(path) | coalesce(n.name, n.id, '')] AS path_names
+                    LIMIT 1
+                    """,
+                    ca=concept_a, cb=concept_b, depth=max_depth,
+                )
+                record = await result.single()
+                if record:
+                    return [str(n) for n in record["path_names"] if n]
+                return []
+
+        return await _neo4j_cb.call(_read, fallback=[]) or []

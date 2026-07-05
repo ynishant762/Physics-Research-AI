@@ -10,10 +10,32 @@ title words and physics keyword heuristics already present.
 import asyncio
 import json
 import re
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from loguru import logger
 from utils.llm import ollama_chat
 from monitoring.telemetry import trace_agent
+
+
+async def _run_equation_extraction(
+    paper_id: str,
+    text: str,
+    title: str,
+    year: Optional[int],
+    key_findings: List[str],
+    graph_store=None,
+) -> None:
+    try:
+        from agents.equation_extractor_agent import get_equation_extractor
+        agent = get_equation_extractor(graph_store=graph_store)
+        await agent.process_paper(
+            paper_id=paper_id,
+            text=text,
+            title=title,
+            year=year,
+            key_findings=key_findings,
+        )
+    except Exception as e:
+        logger.debug(f"[ke] equation extraction background task failed: {e}")
 
 
 async def _extract_math_batch(papers: list) -> dict:
@@ -217,6 +239,34 @@ class KnowledgeExtractorAgent:
             concepts=extracted.get("concepts", []),
             methods=extracted.get("methods", []),
         )
+
+        # Write extracted metadata back to ChromaDB so the Papers library can surface it
+        try:
+            concepts_str = ", ".join(extracted.get("concepts", [])[:8])
+            methods_str = ", ".join(extracted.get("methods", [])[:6])
+            findings_str = " | ".join(extracted.get("key_findings", [])[:3])
+            if concepts_str or methods_str:
+                await self.vector_store.update_paper_metadata(paper_id, {
+                    "extracted_concepts": concepts_str,
+                    "extracted_methods": methods_str,
+                    "key_findings": findings_str,
+                })
+        except Exception as e:
+            logger.debug(f"[ke] ChromaDB metadata write-back failed: {e}")
+
+        # Fire-and-forget: extract + persist equations and claims in the background
+        text_for_math = paper.get("full_text") or paper.get("abstract", "")
+        if text_for_math:
+            asyncio.ensure_future(
+                _run_equation_extraction(
+                    paper_id=paper_id,
+                    text=text_for_math,
+                    title=paper.get("title", ""),
+                    year=paper.get("year"),
+                    key_findings=extracted.get("key_findings", []),
+                    graph_store=self.graph_store,
+                )
+            )
 
         return extracted
 

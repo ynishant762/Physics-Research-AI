@@ -86,16 +86,36 @@ def _keyword_boost(title: str, abstract: str, query: str) -> float:
     return 1.0 + min(0.3, (hits / max_hits) * 0.3)
 
 
+def _feedback_boost(feedback_score) -> float:
+    """
+    Multiplier derived from hypothesis-outcome feedback stored in ChromaDB metadata.
+
+    confirmed (score > 0) → boost up to 1.3×
+    rejected  (score < 0) → penalty down to 0.7×
+    no signal (score = 0 or absent) → 1.0× (neutral)
+    """
+    try:
+        s = float(feedback_score or 0)
+    except (TypeError, ValueError):
+        return 1.0
+    if s > 0:
+        return 1.0 + min(0.3, s * 0.3)
+    if s < 0:
+        return max(0.7, 1.0 + s * 0.3)
+    return 1.0
+
+
 def apply_boosts(
     papers: List[Dict],
     base_scores: Dict[str, float],
     query: str,
 ) -> List[Dict]:
     """
-    Apply citation-count, freshness, and keyword-density boosts to RRF base scores.
+    Apply citation-count, freshness, keyword-density, and hypothesis-feedback
+    boosts to RRF base scores.
 
     Returns papers sorted descending by `hybrid_score`, with `hybrid_score`
-    and `bm25_rank` (0-indexed position in BM25 list) added to each paper dict.
+    added to each paper dict.
     Papers not present in `base_scores` receive a score of 0 and sort last.
     """
     boosted: List[Dict] = []
@@ -107,6 +127,7 @@ def apply_boosts(
             * _freshness_boost(paper.get("year"))
             * _citation_boost(paper.get("citations") or 0)
             * _keyword_boost(paper.get("title", ""), paper.get("abstract", ""), query)
+            * _feedback_boost(paper.get("feedback_score"))
         )
         boosted.append({**paper, "hybrid_score": round(score, 6)})
 

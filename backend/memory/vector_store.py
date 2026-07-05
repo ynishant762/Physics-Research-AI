@@ -232,6 +232,117 @@ class VectorStore:
             logger.error(f"Search papers failed: {e}")
             return []
 
+    async def list_papers(self, limit: int = 200, offset: int = 0) -> List[Dict]:
+        """Return stored paper records from ChromaDB without a query embedding."""
+        collection = self._get_collection("papers")
+        if not collection:
+            return []
+        try:
+            count = collection.count()
+            if count == 0:
+                return []
+            results = collection.get(
+                limit=min(limit, count - offset),
+                offset=offset,
+                include=["documents", "metadatas"],
+            )
+            out = []
+            for i, doc_id in enumerate(results["ids"]):
+                meta = results["metadatas"][i] if results["metadatas"] else {}
+                doc = results["documents"][i] if results["documents"] else ""
+                out.append({
+                    "id": doc_id,
+                    "title": meta.get("title", ""),
+                    "year": meta.get("year", ""),
+                    "authors": meta.get("authors", ""),
+                    "source": meta.get("source", "arxiv"),
+                    "url": meta.get("url", ""),
+                    "document": doc,
+                })
+            return out
+        except Exception as e:
+            logger.error(f"ChromaDB list_papers failed: {e}")
+            return []
+
+    async def update_paper_metadata(self, paper_id: str, extra: Dict) -> None:
+        """Merge extra fields into an existing paper's ChromaDB metadata."""
+        collection = self._get_collection("papers")
+        if not collection:
+            return
+        try:
+            existing = collection.get(ids=[paper_id], include=["metadatas"])
+            if not existing["ids"]:
+                return
+            current = existing["metadatas"][0] if existing["metadatas"] else {}
+            merged = {
+                **current,
+                **{k: str(v)[:300] for k, v in extra.items() if v is not None and str(v).strip()},
+            }
+            collection.update(ids=[paper_id], metadatas=[merged])
+        except Exception as e:
+            logger.error(f"update_paper_metadata failed ({paper_id}): {e}")
+
+    async def upsert_paper_chunks(
+        self, paper_id: str, chunks: List[str], base_metadata: Dict
+    ) -> None:
+        """Index full-text PDF chunks of a paper as separate ChromaDB documents."""
+        collection = self._get_collection("papers")
+        if not collection:
+            return
+        try:
+            chunk_ids = [f"{paper_id}::chunk::{i}" for i in range(len(chunks))]
+            metadatas = [
+                {
+                    **{k: str(v)[:200] for k, v in base_metadata.items()},
+                    "chunk_index": str(i),
+                    "total_chunks": str(len(chunks)),
+                }
+                for i in range(len(chunks))
+            ]
+            # Embed all chunks concurrently (existing semaphore + cache applies)
+            embeddings = await self.embedder.embed(chunks)
+
+            async def _write():
+                collection.upsert(
+                    ids=chunk_ids,
+                    embeddings=embeddings,
+                    documents=[c[:2000] for c in chunks],
+                    metadatas=metadatas,
+                )
+
+            await _chroma_cb.call(_write, fallback=None, max_retries=2)
+            logger.debug(f"[vector_store] {len(chunks)} chunks indexed for {paper_id}")
+        except Exception as e:
+            logger.error(f"upsert_paper_chunks failed ({paper_id}): {e}")
+
+    async def update_papers_feedback(
+        self, concepts: List[str], score: float, n: int = 20
+    ) -> int:
+        """
+        Update feedback_score on papers semantically related to the given concepts.
+
+        score > 0 → confirmed signal (boost retrieval rank)
+        score < 0 → rejected signal (penalise retrieval rank)
+
+        Uses an exponential moving average so repeated updates converge smoothly:
+            new_score = 0.7 * signal + 0.3 * existing_score
+        """
+        updated = 0
+        for concept in concepts[:5]:
+            try:
+                results = await self.search_papers(concept, n_results=n)
+                for r in results:
+                    paper_id = r["id"]
+                    if "::" in paper_id:  # skip chunk entries
+                        continue
+                    current = float((r.get("metadata") or {}).get("feedback_score") or 0)
+                    blended = round(0.7 * score + 0.3 * current, 3)
+                    await self.update_paper_metadata(paper_id, {"feedback_score": str(blended)})
+                    updated += 1
+            except Exception as e:
+                logger.debug(f"[feedback] concept '{concept}' update failed: {e}")
+        return updated
+
     async def upsert_concept(self, concept_id: str, text: str, metadata: Dict):
         collection = self._get_collection("concepts")
         if not collection:

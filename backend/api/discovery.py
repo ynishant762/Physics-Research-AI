@@ -128,13 +128,15 @@ async def list_hypotheses(
 
 
 @router.post("/hypotheses/generate")
-async def generate_hypothesis(body: HypothesisRequest):
+async def generate_hypothesis(body: HypothesisRequest, request: Request):
     """
     Generate a novel, testable hypothesis connecting two physics concepts.
     Uses the world model's known relations as context, then extends them.
+    Auto-watches both concepts in the curator so the knowledge base grows
+    in the direction the research is heading.
     """
     try:
-        return await get_generator().generate(
+        result = await get_generator().generate(
             concept_a=body.concept_a,
             concept_b=body.concept_b,
             context=body.context,
@@ -142,6 +144,75 @@ async def generate_hypothesis(body: HypothesisRequest):
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Hypothesis generation failed: {exc}")
+
+    # Auto-expand knowledge base: watch both concepts so the curator
+    # will continuously pull new papers on them.
+    curator = getattr(getattr(request, "app", None).state, "curator", None)
+    if curator is not None:
+        for concept in (body.concept_a, body.concept_b):
+            try:
+                await curator.watch_topic(
+                    topic=concept,
+                    project_id="global",
+                    interval_hours=12,
+                )
+            except Exception:
+                pass  # Non-critical — never fail hypothesis generation over this
+
+    return result
+
+
+class HypothesisStatusUpdate(BaseModel):
+    status: str  # confirmed | rejected | partial | generated
+    notes: str = ""
+
+
+@router.patch("/hypotheses/{hypothesis_id}/status")
+async def update_hypothesis_status(
+    hypothesis_id: int,
+    body: HypothesisStatusUpdate,
+    request: Request,
+):
+    """
+    Update a hypothesis outcome (confirmed/rejected/partial).
+
+    RAG feedback loop: adjusts retrieval scores for papers linked to the
+    hypothesis's concepts so future searches surface more (or less) of them.
+    """
+    # Map outcome → feedback signal for ChromaDB paper scores
+    feedback_map = {
+        "confirmed":  0.8,
+        "partial":    0.3,
+        "rejected":  -0.6,
+        "generated":  0.0,
+        "validated":  0.8,
+        "refuted":   -0.6,
+    }
+
+    try:
+        updated = await get_store().update_hypothesis_status(
+            hypothesis_id=hypothesis_id,
+            status=body.status,
+            notes=body.notes,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    if updated is None:
+        raise HTTPException(status_code=404, detail=f"Hypothesis {hypothesis_id} not found")
+
+    # Apply feedback signal to related papers in ChromaDB
+    signal = feedback_map.get(body.status, 0.0)
+    if signal != 0.0:
+        vs = _vs(request)
+        if vs:
+            concepts = updated.get("concepts") or []
+            try:
+                n_updated = await vs.update_papers_feedback(concepts, signal)
+                updated["feedback_papers_updated"] = n_updated
+            except Exception as e:
+                updated["feedback_error"] = str(e)
+
+    return updated
 
 
 @router.post("/hypotheses/from-frontier")

@@ -159,6 +159,7 @@ class HybridRetriever:
                 "source": meta.get("source", ""),
                 "url": meta.get("url", ""),
                 "citations": 0,
+                "feedback_score": meta.get("feedback_score"),
             }
             candidates.append(paper)
             dense_distances[did] = r.get("distance", 1.0)
