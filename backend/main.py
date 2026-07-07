@@ -46,6 +46,7 @@ from api.reporting import router as reporting_router
 from api.dashboard import router as dashboard_router
 from api.physics import router as physics_router
 from api.ingester import router as ingester_router
+from api.reproducibility import router as reproducibility_router
 from api.websocket import ConnectionManager
 from monitoring.middleware import RequestTimingMiddleware
 from monitoring.telemetry import get_metrics
@@ -114,6 +115,9 @@ async def lifespan(app: FastAPI):
     await FeedbackCollector()._ensure_table()
     from provenance.tracker import ProvenanceStore
     await ProvenanceStore()._ensure_table()
+    # Ensure ARE reproducibility_runs table exists
+    from agents.reproducibility.engine import _ensure_table as _ensure_are_table
+    await _ensure_are_table()
     # Initialise Physics World Model (creates tables + idempotent seed)
     from world_model.model_store import get_store as _get_wm_store
     await _get_wm_store().initialize()
@@ -202,7 +206,8 @@ app.include_router(feedback_router,    prefix="/api/feedback",    tags=["Feedbac
 app.include_router(reporting_router,   prefix="/api/reporting",   tags=["Reporting"])
 app.include_router(dashboard_router,   prefix="/api/dashboard",   tags=["Dashboard"])
 app.include_router(physics_router,   prefix="/api",   tags=["physics"])
-app.include_router(ingester_router,  prefix="/api/ingester", tags=["Ingester"])
+app.include_router(ingester_router,         prefix="/api/ingester",         tags=["Ingester"])
+app.include_router(reproducibility_router,  prefix="/api/reproducibility",  tags=["Reproducibility"])
 app.include_router(system_router, prefix="/api", tags=["System"])
 
 
