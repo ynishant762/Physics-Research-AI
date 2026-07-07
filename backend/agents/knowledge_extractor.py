@@ -16,6 +16,20 @@ from utils.llm import ollama_chat
 from monitoring.telemetry import trace_agent
 
 
+async def _run_temporal_tracking(
+    paper_id: str,
+    title: str,
+    year: Optional[int],
+    claims: List[str],
+) -> None:
+    try:
+        from world_model.temporal_tracker import get_temporal_tracker
+        tracker = get_temporal_tracker()
+        await tracker.record(paper_id=paper_id, paper_title=title, year=year, claims=claims)
+    except Exception as e:
+        logger.debug(f"[ke] temporal tracking failed: {e}")
+
+
 async def _run_equation_extraction(
     paper_id: str,
     text: str,
@@ -265,6 +279,17 @@ class KnowledgeExtractorAgent:
                     year=paper.get("year"),
                     key_findings=extracted.get("key_findings", []),
                     graph_store=self.graph_store,
+                )
+            )
+
+        # Fire-and-forget: record temporal knowledge evolution
+        if extracted.get("key_findings") and paper.get("year"):
+            asyncio.ensure_future(
+                _run_temporal_tracking(
+                    paper_id=paper_id,
+                    title=paper.get("title", ""),
+                    year=paper.get("year"),
+                    claims=extracted.get("key_findings", []),
                 )
             )
 

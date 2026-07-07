@@ -295,6 +295,63 @@ async def connect_concepts(body: ConnectRequest, request: Request):
         raise HTTPException(status_code=500, detail=f"Connect failed: {exc}")
 
 
+@router.get("/analogies")
+async def list_analogies(
+    concept: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    request: Request = None,
+):
+    """List cross-domain analogies stored in Neo4j (ANALOGOUS_TO edges)."""
+    gs = getattr(getattr(request, "app", None).state, "graph_store", None) if request else None
+    if not gs:
+        return {"analogies": [], "count": 0, "error": "graph store not available"}
+    try:
+        analogies = await gs.get_analogies(concept=concept or "", limit=limit)
+        return {"analogies": analogies, "count": len(analogies)}
+    except Exception as e:
+        return {"analogies": [], "count": 0, "error": str(e)}
+
+
+@router.get("/contradictions")
+async def list_contradictions(
+    topic: Optional[str] = Query(None),
+    resolved: Optional[bool] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    request: Request = None,
+):
+    """List detected contradictions from the knowledge base."""
+    from db.database import AsyncSessionLocal, Contradiction
+    from sqlalchemy import select
+    try:
+        async with AsyncSessionLocal() as session:
+            q = select(Contradiction).order_by(Contradiction.severity.desc()).limit(limit)
+            if topic:
+                q = q.where(Contradiction.topic.ilike(f"%{topic}%"))
+            if resolved is not None:
+                q = q.where(Contradiction.resolved == resolved)
+            result = await session.execute(q)
+            rows = result.scalars().all()
+        return {
+            "contradictions": [
+                {
+                    "id": str(r.id),
+                    "paper_a_id": r.paper_a_id,
+                    "paper_b_id": r.paper_b_id,
+                    "claim_a": (r.claim_a_text or "")[:300],
+                    "claim_b": (r.claim_b_text or "")[:300],
+                    "topic": r.topic,
+                    "severity": r.severity,
+                    "resolved": r.resolved,
+                    "created_at": r.created_at.isoformat() if r.created_at else None,
+                }
+                for r in rows
+            ],
+            "count": len(rows),
+        }
+    except Exception as e:
+        return {"contradictions": [], "count": 0, "error": str(e)}
+
+
 @router.post("/explore")
 async def explore(body: ExploreRequest, request: Request):
     """

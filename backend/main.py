@@ -133,6 +133,17 @@ async def lifespan(app: FastAPI):
     )
     app.state.ingester = ingester
     await ingester.start()
+    # Seed cross-domain analogies into Neo4j + WorldModelStore (idempotent, fast)
+    try:
+        from agents.analogy_detector import get_analogy_detector
+        from world_model.model_store import get_store as _wm_store
+        analogy_detector = get_analogy_detector(
+            graph_store=app.state.graph_store,
+            world_model=_wm_store(),
+        )
+        asyncio.ensure_future(analogy_detector.seed_known_analogies())
+    except Exception as e:
+        logger.warning(f"Analogy seeding skipped: {e}")
     logger.info("All services initialized")
     yield
     logger.info("Shutting down...")
