@@ -1,0 +1,165 @@
+/* ── Theme 1: Slate & Ion Blue (default) ──────────────────────── */
+[data-theme="slate-ion"],
+:root {
+  --bg-base:          #0d1117;
+  --bg-elevated:      #161b22;
+  --bg-card:          #21262d;
+  --bg-card-hover:    #2d333b;
+  --bg-input:         #0d1117;
+  --accent:           #58a6ff;
+  --accent-dim:       rgba(88, 166, 255, 0.12);
+  --accent-hover:     #79c0ff;
+  --accent-glow:      rgba(88, 166, 255, 0.30);
+  --text-primary:     #e6edf3;
+  --text-secondary:   #8b949e;
+  --text-muted:       #4a5568;
+  --border:           rgba(240, 246, 252, 0.10);
+  --border-strong:    rgba(240, 246, 252, 0.20);
+  --success:          #3fb950;
+  --warning:          #d29922;
+  --danger:           #f85149;
+  --scrollbar-thumb:  #30363d;
+  --code-bg:          #161b22;
+  --radius:           10px;
+  --radius-sm:        6px;
+  --radius-lg:        16px;
+  --shadow-sm:        0 1px 3px rgba(0,0,0,0.4);
+  --shadow-md:        0 4px 16px rgba(0,0,0,0.5);
+  --shadow-lg:        0 8px 32px rgba(0,0,0,0.6);
+  --sidebar-w:        240px;
+  --topbar-h:         56px;
+  --transition:       150ms ease;
+  --transition-slow:  300ms ease;
+}
+
+/* ── Theme 2: Obsidian & Signal Green ─────────────────────────── */
+[data-theme="obsidian-green"] {
+  --bg-base:          #030712;
+  --bg-elevated:      #0d1117;
+  --bg-card:          #111827;
+  --bg-card-hover:    #1f2937;
+  --bg-input:         #030712;
+  --accent:           #00e676;
+  --accent-dim:       rgba(0, 230, 118, 0.10);
+  --accent-hover:     #69f0ae;
+  --accent-glow:      rgba(0, 230, 118, 0.25);
+  --text-primary:     #e5e7eb;
+  --text-secondary:   #6b7280;
+  --text-muted:       #374151;
+  --border:           rgba(0, 230, 118, 0.08);
+  --border-strong:    rgba(0, 230, 118, 0.20);
+  --success:          #00e676;
+  --warning:          #fbbf24;
+  --danger:           #ef4444;
+  --scrollbar-thumb:  #1f2937;
+  --code-bg:          #0d1117;
+  --radius:           10px;
+  --radius-sm:        6px;
+  --radius-lg:        16px;
+  --shadow-sm:        0 1px 3px rgba(0,0,0,0.6);
+  --shadow-md:        0 4px 16px rgba(0,0,0,0.7);
+  --shadow-lg:        0 8px 32px rgba(0,0,0,0.8);
+  --sidebar-w:        240px;
+  --topbar-h:         56px;
+  --transition:       150ms ease;
+  --transition-slow:  300ms ease;
+}
+
+/* ── Theme 3: Graphite & Violet-Magenta ───────────────────────── */
+[data-theme="graphite-violet"] {
+  --bg-base:          #0f0f14;
+  --bg-elevated:      #16161f;
+  --bg-card:          #1e1e2d;
+  --bg-card-hover:    #27273a;
+  --bg-input:         #0f0f14;
+  --accent:           #a855f7;
+  --accent-dim:       rgba(168, 85, 247, 0.12);
+  --accent-hover:     #c084fc;
+  --accent-glow:      rgba(168, 85, 247, 0.30);
+  --text-primary:     #f4f4f8;
+  --text-secondary:   #8b8ba7;
+  --text-muted:       #4a4a6a;
+  --border:           rgba(168, 85, 247, 0.10);
+  --border-strong:    rgba(168, 85, 247, 0.22);
+  --success:          #34d399;
+  --warning:          #fbbf24;
+  --danger:           #f87171;
+  --scrollbar-thumb:  #27273a;
+  --code-bg:          #16161f;
+  --radius:           10px;
+  --radius-sm:        6px;
+  --radius-lg:        16px;
+  --shadow-sm:        0 1px 3px rgba(0,0,0,0.5);
+  --shadow-md:        0 4px 16px rgba(0,0,0,0.6);
+  --shadow-lg:        0 8px 32px rgba(0,0,0,0.7);
+  --sidebar-w:        240px;
+  --topbar-h:         56px;
+  --transition:       150ms ease;
+  --transition-slow:  300ms ease;
+}
+
+/* ── Theme 5: Cloud Light ─────────────────────────────────────── */
+[data-theme="cloud-light"] {
+  --bg-base:          #f0f4f8;
+  --bg-elevated:      #ffffff;
+  --bg-card:          #e8edf3;
+  --bg-card-hover:    #dde3ec;
+  --bg-input:         #ffffff;
+  --accent:           #2563eb;
+  --accent-dim:       rgba(37, 99, 235, 0.10);
+  --accent-hover:     #1d4ed8;
+  --accent-glow:      rgba(37, 99, 235, 0.22);
+  --text-primary:     #0f172a;
+  --text-secondary:   #475569;
+  --text-muted:       #94a3b8;
+  --border:           rgba(15, 23, 42, 0.08);
+  --border-strong:    rgba(15, 23, 42, 0.16);
+  --success:          #059669;
+  --warning:          #d97706;
+  --danger:           #dc2626;
+  --scrollbar-thumb:  #cbd5e1;
+  --code-bg:          #f1f5f9;
+  --radius:           10px;
+  --radius-sm:        6px;
+  --radius-lg:        16px;
+  --shadow-sm:        0 1px 3px rgba(15,23,42,0.08);
+  --shadow-md:        0 4px 16px rgba(15,23,42,0.10);
+  --shadow-lg:        0 8px 32px rgba(15,23,42,0.14);
+  --sidebar-w:        240px;
+  --topbar-h:         56px;
+  --transition:       150ms ease;
+  --transition-slow:  300ms ease;
+}
+
+/* ── Theme 4: Deep Space & Plasma Orange-Pink ─────────────────── */
+[data-theme="deep-space"] {
+  --bg-base:          #05050a;
+  --bg-elevated:      #0d0d16;
+  --bg-card:          #131320;
+  --bg-card-hover:    #1c1c2e;
+  --bg-input:         #05050a;
+  --accent:           #ff6b6b;
+  --accent-dim:       rgba(255, 107, 107, 0.12);
+  --accent-hover:     #ff8e8e;
+  --accent-glow:      rgba(255, 107, 107, 0.30);
+  --text-primary:     #f5f5ff;
+  --text-secondary:   #9494b8;
+  --text-muted:       #4a4a7a;
+  --border:           rgba(255, 107, 107, 0.08);
+  --border-strong:    rgba(255, 107, 107, 0.20);
+  --success:          #69db7c;
+  --warning:          #ffd43b;
+  --danger:           #ff6b6b;
+  --scrollbar-thumb:  #1c1c2e;
+  --code-bg:          #0d0d16;
+  --radius:           10px;
+  --radius-sm:        6px;
+  --radius-lg:        16px;
+  --shadow-sm:        0 1px 3px rgba(0,0,0,0.6);
+  --shadow-md:        0 4px 20px rgba(0,0,0,0.7);
+  --shadow-lg:        0 8px 40px rgba(0,0,0,0.8);
+  --sidebar-w:        240px;
+  --topbar-h:         56px;
+  --transition:       150ms ease;
+  --transition-slow:  300ms ease;
+}
