@@ -1,398 +1,586 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  ReactFlow,
-  Background,
-  Controls,
-  MiniMap,
-  useNodesState,
-  useEdgesState,
-  type Node,
-  type Edge,
-  type NodeMouseHandler,
+  ReactFlow, Background, Controls, MiniMap,
+  useNodesState, useEdgesState, MarkerType,
+  type Node, type Edge, type NodeMouseHandler,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Search, Network } from 'lucide-react'
+import { Search, Network, Trash2, Plus, RefreshCw, Loader2, X } from 'lucide-react'
 import { api } from '@/api'
-import type { Concept } from '@/types'
+import KatexRenderer from '@/components/ui/KatexRenderer'
 
-// ── Layout helpers ────────────────────────────────────────────────────────────
+// ── Closed-vocab types ────────────────────────────────────────────────────────
 
-/** Arrange N nodes on a spiral / sunflower pattern to avoid overlapping. */
-function spiralLayout(count: number, spreadX = 280, spreadY = 180): { x: number; y: number }[] {
-  const positions: { x: number; y: number }[] = []
-  const phi = (1 + Math.sqrt(5)) / 2  // golden ratio
-  for (let i = 0; i < count; i++) {
-    const r     = Math.sqrt(i + 1) * Math.max(spreadX, spreadY) * 0.38
-    const theta = 2 * Math.PI * i / (phi * phi)
-    positions.push({ x: Math.cos(theta) * r, y: Math.sin(theta) * r })
-  }
-  return positions
+type NodeType =
+  | 'Axiom' | 'Theory' | 'Model' | 'Equation' | 'Concept'
+  | 'Phenomenon' | 'Experiment' | 'Paper' | 'Method' | 'Constant' | 'Hypothesis'
+
+type EdgeRelation =
+  | 'derives_from' | 'requires' | 'generalizes' | 'special_case_of'
+  | 'applies_to' | 'predicts' | 'measured_by' | 'supports'
+  | 'contradicts' | 'analogous_to' | 'cites' | 'extends'
+
+interface KGNode {
+  id: string
+  type: NodeType
+  label: string
+  summary: string
+  domain: string
+  equations: string[]
+  tags: string[]
+  confidence: number
+  source_refs: string[]
+  cluster_hint: string
 }
 
-// ── Node style builders ───────────────────────────────────────────────────────
-
-function nodeStyle(selected: boolean): React.CSSProperties {
-  return {
-    background:  'var(--bg-card)',
-    border:      selected ? '1.5px solid var(--accent)' : '1px solid var(--border)',
-    borderRadius: 8,
-    padding:     '8px 12px',
-    color:       'var(--text-primary)',
-    fontSize:    11,
-    boxShadow:   selected ? '0 0 10px var(--accent-glow)' : 'none',
-    cursor:      'pointer',
-    transition:  'border-color 150ms ease, box-shadow 150ms ease',
-    minWidth:    80,
-    textAlign:   'center' as const,
-    userSelect:  'none' as const,
-  }
+interface KGEdge {
+  id: string
+  source_id: string
+  target_id: string
+  relation: EdgeRelation
+  rationale: string
+  weight: number
 }
 
-const DEFAULT_EDGE_STYLE: React.CSSProperties = {
-  stroke:        'var(--accent)',
-  strokeOpacity: 0.3,
-  strokeWidth:   1,
+interface KGGraph {
+  nodes: KGNode[]
+  edges: KGEdge[]
+  meta: { node_count: number; edge_count: number }
 }
 
-// ── Domain badge ──────────────────────────────────────────────────────────────
+// ── Type palette ──────────────────────────────────────────────────────────────
 
-const DOMAIN_COLORS: Record<string, { bg: string; text: string }> = {
-  mechanics:       { bg: 'rgba(88,166,255,0.12)',  text: '#58a6ff' },
-  quantum:         { bg: 'rgba(168,85,247,0.12)',  text: '#a855f7' },
-  electromagnetism:{ bg: 'rgba(0,230,118,0.12)',   text: '#00e676' },
-  thermodynamics:  { bg: 'rgba(255,107,107,0.12)', text: '#ff6b6b' },
-  relativity:      { bg: 'rgba(210,153,34,0.12)',  text: '#d29922' },
-  optics:          { bg: 'rgba(63,185,80,0.12)',   text: '#3fb950' },
+const TYPE_PALETTE: Record<string, { border: string; bg: string; text: string; badge: string }> = {
+  Axiom:      { border: '#d4a017', bg: 'rgba(212,160,23,0.10)',  text: '#d4a017', badge: '#d4a017' },
+  Theory:     { border: '#a855f7', bg: 'rgba(168,85,247,0.10)',  text: '#a855f7', badge: '#a855f7' },
+  Model:      { border: '#3b82f6', bg: 'rgba(59,130,246,0.10)', text: '#3b82f6', badge: '#3b82f6' },
+  Equation:   { border: '#10b981', bg: 'rgba(16,185,129,0.10)', text: '#10b981', badge: '#10b981' },
+  Concept:    { border: '#06b6d4', bg: 'rgba(6,182,212,0.10)',  text: '#06b6d4', badge: '#06b6d4' },
+  Phenomenon: { border: '#f97316', bg: 'rgba(249,115,22,0.10)', text: '#f97316', badge: '#f97316' },
+  Experiment: { border: '#ef4444', bg: 'rgba(239,68,68,0.10)',  text: '#ef4444', badge: '#ef4444' },
+  Paper:      { border: '#6b7280', bg: 'rgba(107,114,128,0.10)',text: '#9ca3af', badge: '#6b7280' },
+  Method:     { border: '#14b8a6', bg: 'rgba(20,184,166,0.10)', text: '#14b8a6', badge: '#14b8a6' },
+  Constant:   { border: '#eab308', bg: 'rgba(234,179,8,0.10)',  text: '#eab308', badge: '#eab308' },
+  Hypothesis: { border: '#ec4899', bg: 'rgba(236,72,153,0.10)', text: '#ec4899', badge: '#ec4899' },
 }
 
-function domainColor(domain: string) {
-  const lower = domain.toLowerCase()
-  for (const [key, val] of Object.entries(DOMAIN_COLORS)) {
-    if (lower.includes(key)) return val
-  }
-  return { bg: 'var(--accent-dim)', text: 'var(--accent)' }
+const RELATION_COLORS: Record<string, string> = {
+  derives_from:   '#3b82f6',
+  requires:       '#f97316',
+  generalizes:    '#a855f7',
+  special_case_of:'#a855f7',
+  applies_to:     '#06b6d4',
+  predicts:       '#10b981',
+  measured_by:    '#eab308',
+  supports:       '#22c55e',
+  contradicts:    '#ef4444',
+  analogous_to:   '#ec4899',
+  cites:          '#6b7280',
+  extends:        '#14b8a6',
 }
 
-function DomainBadge({ domain }: { domain: string }) {
-  const { bg, text } = domainColor(domain)
-  return (
-    <span
-      style={{
-        fontSize: '0.68rem',
-        fontWeight: 500,
-        background: bg,
-        color: text,
-        borderRadius: 'var(--radius-sm)',
-        padding: '2px 7px',
-        display: 'inline-block',
-      }}
-    >
-      {domain}
-    </span>
-  )
+const NODE_TYPES_LIST: NodeType[] = [
+  'Axiom','Theory','Model','Equation','Concept',
+  'Phenomenon','Experiment','Paper','Method','Constant','Hypothesis',
+]
+
+const RELATION_LIST: EdgeRelation[] = [
+  'derives_from','requires','generalizes','special_case_of',
+  'applies_to','predicts','measured_by','supports',
+  'contradicts','analogous_to','cites','extends',
+]
+
+// ── Layout: sunflower spiral ──────────────────────────────────────────────────
+
+function spiralLayout(count: number, spread = 240): { x: number; y: number }[] {
+  const phi = (1 + Math.sqrt(5)) / 2
+  return Array.from({ length: count }, (_, i) => {
+    const r = Math.sqrt(i + 1) * spread * 0.42
+    const θ = 2 * Math.PI * i / (phi * phi)
+    return { x: Math.cos(θ) * r, y: Math.sin(θ) * r }
+  })
 }
 
-// ── Concept inspector ─────────────────────────────────────────────────────────
+// ── Build RF elements from KGGraph ────────────────────────────────────────────
 
-interface InspectorProps {
-  concept: Concept | null
-  relCount: number
-}
+function buildRFElements(
+  kgNodes: KGNode[],
+  kgEdges: KGEdge[],
+  selectedId: string | null,
+): { nodes: Node[]; edges: Edge[] } {
+  const positions = spiralLayout(kgNodes.length)
 
-function ConceptInspector({ concept, relCount }: InspectorProps) {
-  if (!concept) return null
-  return (
-    <div
-      className="card"
-      style={{ padding: '14px 16px', marginTop: 12, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8 }}
-    >
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-        <p
-          style={{
-            margin: 0,
-            fontSize: '0.92rem',
-            fontWeight: 700,
-            color: 'var(--text-primary)',
-            lineHeight: 1.3,
-            flex: 1,
-          }}
-        >
-          {concept.name}
-        </p>
-        <DomainBadge domain={concept.domain} />
-      </div>
-
-      {concept.description && (
-        <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-          {concept.description}
-        </p>
-      )}
-
-      <p style={{ margin: 0, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-        {relCount} relation{relCount !== 1 ? 's' : ''}
-      </p>
-    </div>
-  )
-}
-
-// ── Skeleton ──────────────────────────────────────────────────────────────────
-
-function GraphSkeleton() {
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        background: 'var(--bg-base)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 10,
-        borderRadius: 'var(--radius)',
-      }}
-    >
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-        <Network size={32} style={{ color: 'var(--text-muted)', opacity: 0.4 }} />
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', margin: 0 }}>
-          Loading knowledge graph…
-        </p>
-        <div
-          style={{
-            width: 200,
-            height: 4,
-            borderRadius: 2,
-            background: 'var(--border)',
-            overflow: 'hidden',
-          }}
-        >
-          <div
-            style={{
-              width: '60%',
-              height: '100%',
-              background: 'var(--accent)',
-              borderRadius: 2,
-              animation: 'shimmer 1.5s infinite',
-            }}
-          />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── Debounce hook ─────────────────────────────────────────────────────────────
-
-function useDebounced<T>(value: T, delay: number): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay)
-    return () => clearTimeout(timer)
-  }, [value, delay])
-  return debounced
-}
-
-// ── Build graph elements from concepts ────────────────────────────────────────
-
-function buildGraph(concepts: Concept[], selectedId: string | null): { nodes: Node[]; edges: Edge[] } {
-  const positions = spiralLayout(concepts.length)
-
-  const nodes: Node[] = concepts.map((c, i) => ({
-    id:       c.name,
-    position: positions[i],
-    data:     { label: c.name },
-    style:    nodeStyle(c.name === selectedId),
-  }))
-
-  // Build edges from shared domain pairs (rough relation approximation)
-  const edges: Edge[] = []
-  const seen = new Set<string>()
-
-  for (let i = 0; i < concepts.length; i++) {
-    for (let j = i + 1; j < concepts.length; j++) {
-      if (concepts[i].domain === concepts[j].domain) {
-        const edgeId = `${concepts[i].name}__${concepts[j].name}`
-        if (!seen.has(edgeId) && edges.length < 200) {
-          seen.add(edgeId)
-          edges.push({
-            id:     edgeId,
-            source: concepts[i].name,
-            target: concepts[j].name,
-            style:  DEFAULT_EDGE_STYLE,
-            animated: false,
-          })
-        }
-      }
+  const nodes: Node[] = kgNodes.map((n, i) => {
+    const pal = TYPE_PALETTE[n.type] ?? TYPE_PALETTE.Concept
+    const isSelected = n.id === selectedId
+    const opacity = Math.max(0.4, n.confidence)
+    return {
+      id: n.id,
+      position: positions[i],
+      data: { label: n.label, nodeType: n.type },
+      style: {
+        background: pal.bg,
+        border: `${isSelected ? 2 : 1}px solid ${pal.border}`,
+        borderRadius: n.type === 'Hypothesis' ? 16 : 8,
+        borderStyle: n.type === 'Hypothesis' ? 'dashed' : 'solid',
+        padding: '6px 10px',
+        color: 'var(--text-primary)',
+        fontSize: 11,
+        fontWeight: isSelected ? 700 : 500,
+        boxShadow: isSelected ? `0 0 12px ${pal.border}55` : 'none',
+        minWidth: 80,
+        maxWidth: 160,
+        textAlign: 'center' as const,
+        cursor: 'pointer',
+        opacity,
+        transition: 'border-color 150ms ease, box-shadow 150ms ease',
+        userSelect: 'none' as const,
+      },
     }
-  }
+  })
+
+  const nodes_by_id = new Set(kgNodes.map(n => n.id))
+
+  const edges: Edge[] = kgEdges
+    .filter(e => nodes_by_id.has(e.source_id) && nodes_by_id.has(e.target_id))
+    .map(e => {
+      const color = RELATION_COLORS[e.relation] ?? 'var(--accent)'
+      const opacity = Math.max(0.25, e.weight * 0.8)
+      return {
+        id: e.id,
+        source: e.source_id,
+        target: e.target_id,
+        label: e.relation.replace(/_/g, ' '),
+        labelStyle: { fontSize: 9, fill: color, fontWeight: 600 },
+        labelBgStyle: { fill: 'var(--bg-card)', fillOpacity: 0.85 },
+        style: { stroke: color, strokeOpacity: opacity, strokeWidth: Math.max(1, e.weight * 2) },
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: 12, height: 12 },
+        animated: e.relation === 'derives_from',
+      }
+    })
 
   return { nodes, edges }
 }
 
-// ── Main Page ─────────────────────────────────────────────────────────────────
+// ── Debounce ──────────────────────────────────────────────────────────────────
+
+function useDebounced<T>(value: T, delay: number): T {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), delay)
+    return () => clearTimeout(t)
+  }, [value, delay])
+  return v
+}
+
+// ── Type badge ────────────────────────────────────────────────────────────────
+
+function TypeBadge({ type }: { type: string }) {
+  const pal = TYPE_PALETTE[type] ?? TYPE_PALETTE.Concept
+  return (
+    <span style={{
+      fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.04em',
+      padding: '2px 7px', borderRadius: 4,
+      background: pal.bg, color: pal.badge, border: `1px solid ${pal.border}55`,
+    }}>
+      {type}
+    </span>
+  )
+}
+
+// ── Node inspector ────────────────────────────────────────────────────────────
+
+function NodeInspector({
+  node, edges, onDelete,
+}: {
+  node: KGNode | null
+  edges: KGEdge[]
+  onDelete: (id: string) => void
+}) {
+  if (!node) return (
+    <div style={{ padding: '16px 12px', color: 'var(--text-muted)', fontSize: '0.78rem', lineHeight: 1.6 }}>
+      Click a node to inspect it. Typed nodes carry summaries, equations, confidence, and source references.
+    </div>
+  )
+
+  const myEdges = edges.filter(e => e.source_id === node.id || e.target_id === node.id)
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3, marginBottom: 4 }}>
+            {node.label}
+          </div>
+          <TypeBadge type={node.type} />
+        </div>
+        <button
+          onClick={() => onDelete(node.id)}
+          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', flexShrink: 0, padding: 2 }}
+          title="Delete node"
+        >
+          <Trash2 size={13} />
+        </button>
+      </div>
+
+      {/* Confidence */}
+      <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
+          <span style={{ fontSize: '0.70rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Confidence</span>
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{Math.round(node.confidence * 100)}%</span>
+        </div>
+        <div style={{ height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden' }}>
+          <div style={{
+            width: `${node.confidence * 100}%`, height: '100%', borderRadius: 2,
+            background: node.confidence >= 0.8 ? 'var(--success)' : node.confidence >= 0.5 ? 'var(--warning)' : 'var(--danger)',
+          }} />
+        </div>
+      </div>
+
+      {/* Summary */}
+      {node.summary && (
+        <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          {node.summary}
+        </p>
+      )}
+
+      {/* Equations */}
+      {node.equations?.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ fontSize: '0.70rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Equations</div>
+          {node.equations.map((eq, i) => (
+            <div key={i} style={{ background: 'var(--bg-elevated)', borderRadius: 6, padding: '6px 10px', overflowX: 'auto' }}>
+              <KatexRenderer latex={eq} displayMode />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Domain + tags */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+        {node.domain && (
+          <span style={{ fontSize: '0.68rem', padding: '2px 7px', borderRadius: 4, background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}>
+            {node.domain}
+          </span>
+        )}
+        {node.tags?.map(t => (
+          <span key={t} style={{ fontSize: '0.68rem', padding: '2px 7px', borderRadius: 4, background: 'var(--accent-dim)', color: 'var(--accent)' }}>
+            {t}
+          </span>
+        ))}
+      </div>
+
+      {/* Edges */}
+      {myEdges.length > 0 && (
+        <div>
+          <div style={{ fontSize: '0.70rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
+            Relations ({myEdges.length})
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {myEdges.slice(0, 6).map(e => {
+              const isOut = e.source_id === node.id
+              const color = RELATION_COLORS[e.relation] ?? 'var(--accent)'
+              return (
+                <div key={e.id} style={{ fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ color, fontWeight: 600, fontFamily: 'monospace', flexShrink: 0 }}>
+                    {isOut ? '→' : '←'}
+                  </span>
+                  <span style={{ color, flexShrink: 0 }}>{e.relation.replace(/_/g, ' ')}</span>
+                  <span style={{ color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {isOut ? e.target_id : e.source_id}
+                  </span>
+                </div>
+              )
+            })}
+            {myEdges.length > 6 && (
+              <div style={{ fontSize: '0.70rem', color: 'var(--text-muted)' }}>+{myEdges.length - 6} more</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Source refs */}
+      {node.source_refs?.length > 0 && (
+        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+          Sources: {node.source_refs.join(', ')}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Build panel ───────────────────────────────────────────────────────────────
+
+function BuildPanel({ onBuilt }: { onBuilt: () => void }) {
+  const [text, setText] = useState('')
+  const [sourceRef, setSourceRef] = useState('')
+  const [domain, setDomain] = useState('')
+
+  const mutation = useMutation({
+    mutationFn: () => api.kg.build(text, sourceRef || 'manual', domain),
+    onSuccess: () => { setText(''); setSourceRef(''); onBuilt() },
+  })
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 12px 0' }}>
+      <div style={{ fontSize: '0.70rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
+        Build from text
+      </div>
+      <textarea
+        className="form-control"
+        rows={4}
+        placeholder="Paste a paper abstract, derivation, or hypothesis…"
+        value={text}
+        onChange={e => setText(e.target.value)}
+        style={{ fontSize: '0.78rem', resize: 'vertical' }}
+      />
+      <input
+        className="form-control"
+        placeholder="Source ref (DOI, paper ID…)"
+        value={sourceRef}
+        onChange={e => setSourceRef(e.target.value)}
+        style={{ fontSize: '0.78rem' }}
+      />
+      <input
+        className="form-control"
+        placeholder="Domain (optional)"
+        value={domain}
+        onChange={e => setDomain(e.target.value)}
+        style={{ fontSize: '0.78rem' }}
+      />
+      <button
+        className="btn btn-primary btn-sm"
+        disabled={mutation.isPending || !text.trim()}
+        onClick={() => mutation.mutate()}
+        style={{ width: '100%' }}
+      >
+        {mutation.isPending
+          ? <><Loader2 size={12} style={{ marginRight: 5, animation: 'spin 1s linear infinite' }} />Building…</>
+          : <><Plus size={12} style={{ marginRight: 5 }} />Build Graph</>}
+      </button>
+      {mutation.isError && (
+        <div style={{ fontSize: '0.72rem', color: 'var(--danger)' }}>
+          {(mutation.error as Error).message}
+        </div>
+      )}
+      {mutation.isSuccess && (
+        <div style={{ fontSize: '0.72rem', color: 'var(--success)' }}>
+          Added {(mutation.data as { nodes_added?: number }).nodes_added ?? '?'} nodes
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Skeleton / empty states ───────────────────────────────────────────────────
+
+function GraphSkeleton() {
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: 'var(--bg-base)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+        <Network size={32} style={{ color: 'var(--text-muted)', opacity: 0.4 }} />
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', margin: 0 }}>Loading knowledge graph…</p>
+        <div style={{ width: 200, height: 4, borderRadius: 2, background: 'var(--border)', overflow: 'hidden' }}>
+          <div style={{ width: '60%', height: '100%', background: 'var(--accent)', borderRadius: 2, animation: 'shimmer 1.5s infinite' }} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Legend ────────────────────────────────────────────────────────────────────
+
+function Legend() {
+  return (
+    <div style={{
+      position: 'absolute', bottom: 12, left: 12, zIndex: 5,
+      background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+      borderRadius: 8, padding: '8px 12px', display: 'flex', flexWrap: 'wrap', gap: 6, maxWidth: 340,
+    }}>
+      {NODE_TYPES_LIST.map(t => {
+        const pal = TYPE_PALETTE[t]
+        return (
+          <span key={t} style={{
+            fontSize: '0.64rem', padding: '1px 6px', borderRadius: 3,
+            background: pal.bg, color: pal.badge, border: `1px solid ${pal.border}55`,
+            fontWeight: 600,
+          }}>{t}</span>
+        )
+      })}
+    </div>
+  )
+}
+
+// ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function KnowledgeGraph() {
-  const [searchQuery,  setSearchQuery]  = useState('')
-  const [domainFilter, setDomainFilter] = useState<string>('all')
-  const [selectedName, setSelectedName] = useState<string | null>(null)
+  const qc = useQueryClient()
+  const [searchQuery, setSearchQuery]   = useState('')
+  const [domainFilter, setDomainFilter] = useState('')
+  const [typeFilter, setTypeFilter]     = useState('')
+  const [selectedId, setSelectedId]     = useState<string | null>(null)
+  const [showBuild, setShowBuild]       = useState(false)
 
-  const debouncedSearch = useDebounced(searchQuery, 500)
+  const debouncedSearch = useDebounced(searchQuery, 400)
 
   // ── Data ──────────────────────────────────────────────────────────────────
 
-  const { data: allData, isLoading, isError } = useQuery({
-    queryKey: ['concepts-all'],
-    queryFn:  () => api.discovery.concepts(undefined, 80),
-    staleTime: 120_000,
-  })
-
-  const { data: searchData } = useQuery({
-    queryKey: ['concepts-search', debouncedSearch],
-    queryFn:  () => api.discovery.searchConcepts(debouncedSearch, 30),
-    enabled:  debouncedSearch.length > 0,
+  const { data: graphData, isLoading, isError } = useQuery({
+    queryKey: ['kg-graph', domainFilter],
+    queryFn: () => api.kg.graph(domainFilter, '', 400),
     staleTime: 30_000,
   })
 
-  const allConcepts: Concept[] = allData?.concepts ?? []
+  const { data: searchData } = useQuery({
+    queryKey: ['kg-search', debouncedSearch],
+    queryFn: () => api.kg.search(debouncedSearch),
+    enabled: debouncedSearch.length >= 2,
+    staleTime: 15_000,
+  })
 
-  // Derive domain list from all concepts
-  const domains = Array.from(new Set(allConcepts.map((c) => c.domain))).sort()
+  const { data: statsData } = useQuery({
+    queryKey: ['kg-stats'],
+    queryFn: () => api.kg.stats(),
+    staleTime: 60_000,
+  })
 
-  // Concepts to show: if search active, use search results; else filter by domain
-  const activeConcepts: Concept[] = (() => {
+  const allNodes: KGNode[] = (graphData as KGGraph | undefined)?.nodes ?? []
+  const allEdges: KGEdge[] = (graphData as KGGraph | undefined)?.edges ?? []
+
+  // Apply type filter + search locally
+  const activeNodes = (() => {
+    let pool = allNodes
     if (debouncedSearch && searchData) {
-      const results: Concept[] = searchData.concepts ?? searchData ?? []
-      return results
+      const ids = new Set(((searchData as { nodes: KGNode[] }).nodes ?? []).map(n => n.id))
+      pool = allNodes.filter(n => ids.has(n.id))
     }
-    if (domainFilter !== 'all') {
-      return allConcepts.filter((c) => c.domain === domainFilter)
-    }
-    return allConcepts
+    if (typeFilter) pool = pool.filter(n => n.type === typeFilter)
+    return pool
   })()
 
-  // ── React Flow state ──────────────────────────────────────────────────────
+  const activeNodeIds = new Set(activeNodes.map(n => n.id))
+  const activeEdges = allEdges.filter(e => activeNodeIds.has(e.source_id) && activeNodeIds.has(e.target_id))
 
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([])
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
+  // Distinct domains from loaded nodes
+  const domains = Array.from(new Set(allNodes.map(n => n.domain).filter(Boolean))).sort()
 
-  // Rebuild graph when concepts or selection changes
+  // ── React Flow ────────────────────────────────────────────────────────────
+
+  const [rfNodes, setRfNodes, onNodesChange] = useNodesState<Node>([])
+  const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([])
+
   useEffect(() => {
-    if (activeConcepts.length === 0) return
-    const { nodes: newNodes, edges: newEdges } = buildGraph(activeConcepts, selectedName)
-    setNodes(newNodes)
-    setEdges(newEdges)
+    const { nodes, edges } = buildRFElements(activeNodes, activeEdges, selectedId)
+    setRfNodes(nodes)
+    setRfEdges(edges)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeConcepts.length, domainFilter, debouncedSearch, selectedName])
+  }, [activeNodes.length, activeEdges.length, typeFilter, debouncedSearch, selectedId])
 
-  // Update selected node style without full rebuild
-  useEffect(() => {
-    setNodes((prev) =>
-      prev.map((n) => ({
-        ...n,
-        style: nodeStyle(n.id === selectedName),
-      })),
-    )
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedName])
-
-  // ── Handlers ──────────────────────────────────────────────────────────────
-
-  const handleNodeClick: NodeMouseHandler = useCallback((_event, node) => {
-    setSelectedName((prev) => (prev === node.id ? null : node.id))
+  const handleNodeClick: NodeMouseHandler = useCallback((_e, node) => {
+    setSelectedId(prev => prev === node.id ? null : node.id)
   }, [])
 
-  const selectedConcept = activeConcepts.find((c) => c.name === selectedName) ?? null
+  const selectedNode = activeNodes.find(n => n.id === selectedId) ?? null
 
-  // Count relations for selected concept
-  const relCount = edges.filter(
-    (e) => e.source === selectedName || e.target === selectedName,
-  ).length
+  // ── Delete node ───────────────────────────────────────────────────────────
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => api.kg.deleteNode(id),
+    onSuccess: () => {
+      setSelectedId(null)
+      qc.invalidateQueries({ queryKey: ['kg-graph'] })
+      qc.invalidateQueries({ queryKey: ['kg-stats'] })
+    },
+  })
+
+  const seedMutation = useMutation({
+    mutationFn: () => api.kg.seed(),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['kg-graph'] })
+      qc.invalidateQueries({ queryKey: ['kg-stats'] })
+    },
+  })
 
   // ── Render ────────────────────────────────────────────────────────────────
 
+  const stats = statsData as { node_count?: number; edge_count?: number } | undefined
+
   return (
-    <div
-      style={{
-        display: 'flex',
-        gap: 0,
-        height: 'calc(100vh - var(--topbar-h))',
-        overflow: 'hidden',
-      }}
-    >
-      {/* ── Left panel ───────────────────────────────────────────────────── */}
-      <div
-        style={{
-          width: 260,
-          flexShrink: 0,
-          borderRight: '1px solid var(--border)',
-          padding: '16px 14px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
-          overflowY: 'auto',
-        }}
-      >
-        {/* Search */}
-        <div style={{ position: 'relative' }}>
-          <Search
-            size={13}
-            style={{
-              position: 'absolute',
-              left: 9,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--text-muted)',
-            }}
-          />
-          <input
-            className="form-control"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search concepts…"
-            style={{ paddingLeft: 28, fontSize: '0.82rem' }}
-          />
+    <div style={{ display: 'flex', gap: 0, height: 'calc(100vh - var(--topbar-h))', overflow: 'hidden' }}>
+      {/* ── Left panel ─────────────────────────────────────────────────────── */}
+      <div style={{
+        width: 272, flexShrink: 0, borderRight: '1px solid var(--border)',
+        display: 'flex', flexDirection: 'column', overflow: 'hidden',
+      }}>
+        {/* Search + filters */}
+        <div style={{ padding: '12px 12px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {/* Search */}
+          <div style={{ position: 'relative' }}>
+            <Search size={12} style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            <input className="form-control" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search nodes…" style={{ paddingLeft: 26, fontSize: '0.80rem' }} />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery('')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 0 }}>
+                <X size={12} />
+              </button>
+            )}
+          </div>
+
+          {/* Domain filter */}
+          <select className="form-select" value={domainFilter} onChange={e => setDomainFilter(e.target.value)} style={{ fontSize: '0.80rem' }}>
+            <option value="">All domains</option>
+            {domains.map(d => <option key={d} value={d}>{d}</option>)}
+          </select>
+
+          {/* Type filter */}
+          <select className="form-select" value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ fontSize: '0.80rem' }}>
+            <option value="">All types</option>
+            {NODE_TYPES_LIST.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+
+          {/* Stats bar */}
+          <div style={{ display: 'flex', gap: 8 }}>
+            {[
+              { label: 'Nodes', value: stats?.node_count ?? activeNodes.length },
+              { label: 'Edges', value: stats?.edge_count ?? activeEdges.length },
+            ].map(s => (
+              <div key={s.label} style={{ flex: 1, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 6, padding: '5px 8px', textAlign: 'center' }}>
+                <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>{s.value}</div>
+                <div style={{ fontSize: '0.64rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>{s.label}</div>
+              </div>
+            ))}
+            <button className="btn btn-ghost btn-sm" onClick={() => qc.invalidateQueries({ queryKey: ['kg-graph'] })} title="Refresh" style={{ flexShrink: 0 }}>
+              <RefreshCw size={13} />
+            </button>
+          </div>
+
+          {/* Build toggle */}
+          <button
+            className={`btn btn-sm ${showBuild ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => setShowBuild(v => !v)}
+            style={{ width: '100%', justifyContent: 'center' }}
+          >
+            <Plus size={12} style={{ marginRight: 5 }} />
+            {showBuild ? 'Cancel' : 'Build from text'}
+          </button>
         </div>
 
-        {/* Domain filter */}
-        <select
-          className="form-select"
-          value={domainFilter}
-          onChange={(e) => {
-            setDomainFilter(e.target.value)
-            setSearchQuery('')
-          }}
-          style={{ fontSize: '0.82rem' }}
-        >
-          <option value="all">All domains</option>
-          {domains.map((d) => (
-            <option key={d} value={d}>{d}</option>
-          ))}
-        </select>
-
-        {/* Node count badge */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '6px 10px',
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-sm)',
-          }}
-        >
-          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Visible nodes</span>
-          <span className="badge badge-accent">{activeConcepts.length}</span>
+        {/* Build panel or inspector */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '0 0 12px' }}>
+          {showBuild
+            ? <BuildPanel onBuilt={() => { setShowBuild(false); qc.invalidateQueries({ queryKey: ['kg-graph'] }) }} />
+            : <div style={{ padding: '0 12px' }}>
+                <div style={{ height: 12 }} />
+                <NodeInspector
+                  node={selectedNode}
+                  edges={activeEdges}
+                  onDelete={id => { if (confirm('Delete this node and all its edges?')) deleteMutation.mutate(id) }}
+                />
+              </div>
+          }
         </div>
-
-        {/* Concept inspector */}
-        <ConceptInspector concept={selectedConcept} relCount={relCount} />
-
-        {!selectedName && (
-          <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-            Click a node in the graph to inspect it.
-          </p>
-        )}
       </div>
 
       {/* ── Right: React Flow canvas ──────────────────────────────────────── */}
@@ -400,100 +588,62 @@ export default function KnowledgeGraph() {
         {isLoading && <GraphSkeleton />}
 
         {isError && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'var(--bg-base)',
-              zIndex: 10,
-            }}
-          >
-            <div
-              className="card"
-              style={{
-                padding: '24px 32px',
-                textAlign: 'center',
-                color: 'var(--danger)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-                alignItems: 'center',
-              }}
-            >
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-base)', zIndex: 10 }}>
+            <div className="card" style={{ padding: '24px 32px', textAlign: 'center', color: 'var(--danger)', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
               <Network size={28} style={{ opacity: 0.6 }} />
-              <p style={{ margin: 0, fontWeight: 600 }}>Failed to load concepts</p>
-              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                Check that the backend is running.
+              <p style={{ margin: 0, fontWeight: 600 }}>Failed to load graph</p>
+              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>Check that the backend is running.</p>
+            </div>
+          </div>
+        )}
+
+        {!isLoading && !isError && activeNodes.length === 0 && (
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, color: 'var(--text-muted)', textAlign: 'center', maxWidth: 340 }}>
+              <Network size={40} style={{ opacity: 0.25 }} />
+              <p style={{ margin: 0, fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-secondary)' }}>No nodes yet.</p>
+              <p style={{ margin: 0, fontSize: '0.78rem', lineHeight: 1.6 }}>
+                Seed canonical physics laws and equations, or use "Build from text" to extract nodes from a paper abstract.
               </p>
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => seedMutation.mutate()}
+                disabled={seedMutation.isPending}
+                style={{ pointerEvents: 'auto' }}
+              >
+                {seedMutation.isPending
+                  ? <><Loader2 size={12} style={{ marginRight: 5, animation: 'spin 1s linear infinite' }} />Seeding…</>
+                  : <><Plus size={12} style={{ marginRight: 5 }} />Seed canonical physics facts</>}
+              </button>
+              {seedMutation.isSuccess && (
+                <span style={{ fontSize: '0.72rem', color: 'var(--success)' }}>
+                  Seeded {(seedMutation.data as { seeded_nodes?: number }).seeded_nodes ?? '?'} nodes
+                </span>
+              )}
             </div>
           </div>
         )}
 
         <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
+          nodes={rfNodes} edges={rfEdges}
+          onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
           onNodeClick={handleNodeClick}
-          fitView
-          minZoom={0.2}
-          maxZoom={2}
+          fitView minZoom={0.1} maxZoom={2.5}
           style={{ background: 'var(--bg-base)' }}
           proOptions={{ hideAttribution: false }}
         >
           <Background color="var(--border)" gap={24} size={1} />
-
-          <Controls
-            style={{
-              background: 'var(--bg-elevated)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-sm)',
-            }}
-          />
-
-          <MiniMap
-            nodeColor={() => 'var(--accent-dim)'}
-            maskColor="rgba(0,0,0,0.55)"
-            style={{
-              background: 'var(--bg-elevated)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-sm)',
-            }}
-          />
+          <Controls style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }} />
+          <MiniMap nodeColor={node => {
+            const kgNode = activeNodes.find(n => n.id === node.id)
+            return kgNode ? (TYPE_PALETTE[kgNode.type]?.border ?? 'var(--accent)') : 'var(--accent-dim)'
+          }} maskColor="rgba(0,0,0,0.55)" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }} />
         </ReactFlow>
 
-        {/* Empty overlay when no concepts after loading */}
-        {!isLoading && !isError && activeConcepts.length === 0 && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              pointerEvents: 'none',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 10,
-                color: 'var(--text-muted)',
-              }}
-            >
-              <Network size={36} style={{ opacity: 0.3 }} />
-              <p style={{ margin: 0, fontSize: '0.84rem' }}>
-                {debouncedSearch ? 'No concepts match your search.' : 'No concepts available.'}
-              </p>
-            </div>
-          </div>
-        )}
+        <Legend />
       </div>
+
+      <style>{`@keyframes spin { from { transform:rotate(0deg) } to { transform:rotate(360deg) } }`}</style>
     </div>
   )
 }

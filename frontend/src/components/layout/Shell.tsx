@@ -12,6 +12,7 @@ interface PageMeta {
 
 const PAGE_TITLES: Record<string, PageMeta> = {
   '/dashboard':   { title: 'Dashboard',       subtitle: 'System health & metrics'            },
+  '/pipeline':    { title: 'Research Pipeline',  subtitle: 'Multi-agent orchestrated research'  },
   '/research':    { title: 'Research',         subtitle: 'Multi-agent literature synthesis'   },
   '/papers':      { title: 'Papers',           subtitle: 'Your research library'              },
   '/teaching':    { title: 'Teaching',         subtitle: 'Interactive concept exploration'    },

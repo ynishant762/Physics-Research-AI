@@ -56,6 +56,7 @@ import Analogies      from '@/pages/Analogies'
 import ActiveLearning from '@/pages/ActiveLearning'
 import Equations        from '@/pages/Equations'
 import Reproducibility  from '@/pages/Reproducibility'
+import Pipeline         from '@/pages/Pipeline'
 
 export default function App() {
   return (
@@ -81,6 +82,7 @@ export default function App() {
         <Route path="/active-learning" element={<ActiveLearning />} />
         <Route path="/equations"        element={<Equations />} />
         <Route path="/reproducibility" element={<Reproducibility />} />
+        <Route path="/pipeline"        element={<Pipeline />} />
         <Route path="/settings"        element={<Settings />} />
         <Route path="*"                element={<Navigate to="/dashboard" replace />} />
       </Routes>

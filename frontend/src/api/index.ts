@@ -243,6 +243,32 @@ export const api = {
     stats: () => client.get('/api/ingester/stats').then(r => r.data),
   },
 
+  // ── Knowledge Graph (typed) ───────────────────────────────────────────────
+  kg: {
+    graph: (domain = '', cluster = '', limit = 400) =>
+      client.get('/api/kg/graph', { params: { domain, cluster, limit } }).then(r => r.data),
+    build: (text: string, source_ref = 'unknown', domain = '') =>
+      client.post('/api/kg/build', { text, source_ref, domain }).then(r => r.data),
+    search: (q: string) =>
+      client.get('/api/kg/search', { params: { q } }).then(r => r.data),
+    node: (id: string) =>
+      client.get(`/api/kg/nodes/${encodeURIComponent(id)}`).then(r => r.data),
+    deleteNode: (id: string) =>
+      client.delete(`/api/kg/nodes/${encodeURIComponent(id)}`).then(r => r.data),
+    stats: () =>
+      client.get('/api/kg/stats').then(r => r.data),
+    seed: () =>
+      client.post('/api/kg/seed').then(r => r.data),
+  },
+
+  // ── Orchestrator ──────────────────────────────────────────────────────────
+  orchestrate: {
+    run: (task: string, project_id?: string) =>
+      client.post('/api/orchestrate/run', { task, project_id }).then(r => r.data),
+    classify: (task: string) =>
+      client.post('/api/orchestrate/classify', { task }).then(r => r.data),
+  },
+
   // ── Reproducibility ───────────────────────────────────────────────────────
   reproducibility: {
     list: (limit = 20, offset = 0) =>

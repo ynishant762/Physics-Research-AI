@@ -24,6 +24,7 @@ import {
   Brain,
   Sigma,
   FlaskConical,
+  Workflow,
 } from 'lucide-react'
 import { useSidebarStore, useProjectStore } from '@/store'
 import type { Project } from '@/types'
@@ -36,6 +37,7 @@ interface NavItem {
 
 const AGENTS: NavItem[] = [
   { to: '/ask',          icon: <Sparkles      size={18} />, label: 'Physics Q&A'  },
+  { to: '/pipeline',     icon: <Workflow      size={18} />, label: 'Pipeline'     },
   { to: '/research',     icon: <MessageSquare size={18} />, label: 'Research'     },
   { to: '/papers',       icon: <BookOpen      size={18} />, label: 'Papers'       },
   { to: '/teaching',     icon: <GraduationCap size={18} />, label: 'Teaching'     },

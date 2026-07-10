@@ -47,6 +47,8 @@ from api.dashboard import router as dashboard_router
 from api.physics import router as physics_router
 from api.ingester import router as ingester_router
 from api.reproducibility import router as reproducibility_router
+from api.kg import router as kg_router
+from api.orchestrate import router as orchestrate_router
 from api.websocket import ConnectionManager
 from monitoring.middleware import RequestTimingMiddleware
 from monitoring.telemetry import get_metrics
@@ -208,6 +210,8 @@ app.include_router(dashboard_router,   prefix="/api/dashboard",   tags=["Dashboa
 app.include_router(physics_router,   prefix="/api",   tags=["physics"])
 app.include_router(ingester_router,         prefix="/api/ingester",         tags=["Ingester"])
 app.include_router(reproducibility_router,  prefix="/api/reproducibility",  tags=["Reproducibility"])
+app.include_router(kg_router,               prefix="/api/kg",               tags=["KnowledgeGraph"])
+app.include_router(orchestrate_router,      prefix="/api/orchestrate",      tags=["Orchestrator"])
 app.include_router(system_router, prefix="/api", tags=["System"])
 
 
