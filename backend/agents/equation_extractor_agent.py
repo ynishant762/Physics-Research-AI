@@ -19,7 +19,7 @@ from typing import Dict, List, Optional
 
 from loguru import logger
 
-from math.analyzer import get_analyzer
+from phys_math.analyzer import get_analyzer
 from utils.llm import ollama_chat
 from db.database import AsyncSessionLocal, Equation, Claim
 from sqlalchemy import text as sa_text

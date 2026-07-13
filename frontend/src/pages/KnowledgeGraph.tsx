@@ -91,15 +91,41 @@ const RELATION_LIST: EdgeRelation[] = [
   'contradicts','analogous_to','cites','extends',
 ]
 
-// ── Layout: sunflower spiral ──────────────────────────────────────────────────
+// ── Layout: domain-cluster aware ──────────────────────────────────────────────
+// Nodes are grouped by domain, each domain gets a cluster center arranged in a
+// ring. Within each cluster, nodes fan out in a mini-spiral. This prevents the
+// "one big hairball" look from a flat spiral layout.
 
-function spiralLayout(count: number, spread = 240): { x: number; y: number }[] {
-  const phi = (1 + Math.sqrt(5)) / 2
-  return Array.from({ length: count }, (_, i) => {
-    const r = Math.sqrt(i + 1) * spread * 0.42
-    const θ = 2 * Math.PI * i / (phi * phi)
-    return { x: Math.cos(θ) * r, y: Math.sin(θ) * r }
+function clusterLayout(nodes: KGNode[]): { x: number; y: number }[] {
+  const groups = new Map<string, number[]>()
+  nodes.forEach((n, i) => {
+    const key = n.domain || n.cluster_hint || 'General'
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(i)
   })
+
+  const positions: { x: number; y: number }[] = new Array(nodes.length)
+  const groupKeys = Array.from(groups.keys())
+  const numGroups = groupKeys.length
+  // Scale ring radius by group count so clusters don't overlap
+  const ringRadius = Math.max(280, numGroups * 95)
+  const phi = (1 + Math.sqrt(5)) / 2
+
+  groupKeys.forEach((key, gi) => {
+    const indices = groups.get(key)!
+    const groupAngle = (2 * Math.PI * gi) / numGroups - Math.PI / 2
+    const cx = Math.cos(groupAngle) * ringRadius
+    const cy = Math.sin(groupAngle) * ringRadius
+    const spread = Math.max(60, Math.sqrt(indices.length) * 55)
+
+    indices.forEach((nodeIdx, j) => {
+      const r = j === 0 ? 0 : Math.sqrt(j) * spread * 0.5
+      const theta = 2 * Math.PI * j / (phi * phi)
+      positions[nodeIdx] = { x: cx + Math.cos(theta) * r, y: cy + Math.sin(theta) * r }
+    })
+  })
+
+  return positions
 }
 
 // ── Build RF elements from KGGraph ────────────────────────────────────────────
@@ -109,12 +135,31 @@ function buildRFElements(
   kgEdges: KGEdge[],
   selectedId: string | null,
 ): { nodes: Node[]; edges: Edge[] } {
-  const positions = spiralLayout(kgNodes.length)
+  const positions = clusterLayout(kgNodes)
+
+  // Degree map — hub nodes get bigger
+  const degreeMap = new Map<string, number>()
+  kgEdges.forEach(e => {
+    degreeMap.set(e.source_id, (degreeMap.get(e.source_id) ?? 0) + 1)
+    degreeMap.set(e.target_id, (degreeMap.get(e.target_id) ?? 0) + 1)
+  })
+  const maxDeg = Math.max(...Array.from(degreeMap.values()), 1)
+
+  // Edges connected to selected node — only these show their label
+  const selectedEdgeIds = selectedId
+    ? new Set(kgEdges.filter(e => e.source_id === selectedId || e.target_id === selectedId).map(e => e.id))
+    : new Set<string>()
 
   const nodes: Node[] = kgNodes.map((n, i) => {
     const pal = TYPE_PALETTE[n.type] ?? TYPE_PALETTE.Concept
     const isSelected = n.id === selectedId
-    const opacity = Math.max(0.4, n.confidence)
+    const deg = degreeMap.get(n.id) ?? 0
+    const degRatio = deg / maxDeg
+    // Hub nodes are wider; low-confidence nodes are more transparent
+    const minW = 70 + degRatio * 60
+    const opacity = Math.max(0.45, n.confidence)
+    const fontSize = isSelected ? 12 : 10 + degRatio * 2
+
     return {
       id: n.id,
       position: positions[i],
@@ -122,15 +167,15 @@ function buildRFElements(
       style: {
         background: pal.bg,
         border: `${isSelected ? 2 : 1}px solid ${pal.border}`,
-        borderRadius: n.type === 'Hypothesis' ? 16 : 8,
+        borderRadius: n.type === 'Hypothesis' ? 14 : 6,
         borderStyle: n.type === 'Hypothesis' ? 'dashed' : 'solid',
-        padding: '6px 10px',
+        padding: '4px 8px',
         color: 'var(--text-primary)',
-        fontSize: 11,
-        fontWeight: isSelected ? 700 : 500,
-        boxShadow: isSelected ? `0 0 12px ${pal.border}55` : 'none',
-        minWidth: 80,
-        maxWidth: 160,
+        fontSize,
+        fontWeight: isSelected ? 700 : degRatio > 0.5 ? 600 : 400,
+        boxShadow: isSelected ? `0 0 14px ${pal.border}66` : degRatio > 0.6 ? `0 0 6px ${pal.border}33` : 'none',
+        minWidth: minW,
+        maxWidth: 150,
         textAlign: 'center' as const,
         cursor: 'pointer',
         opacity,
@@ -140,23 +185,32 @@ function buildRFElements(
     }
   })
 
-  const nodes_by_id = new Set(kgNodes.map(n => n.id))
+  const nodeSet = new Set(kgNodes.map(n => n.id))
 
   const edges: Edge[] = kgEdges
-    .filter(e => nodes_by_id.has(e.source_id) && nodes_by_id.has(e.target_id))
+    .filter(e => nodeSet.has(e.source_id) && nodeSet.has(e.target_id))
     .map(e => {
       const color = RELATION_COLORS[e.relation] ?? 'var(--accent)'
-      const opacity = Math.max(0.25, e.weight * 0.8)
+      const isHighlighted = selectedEdgeIds.has(e.id)
+      const opacity = isHighlighted ? 0.9 : Math.max(0.12, e.weight * 0.35)
       return {
         id: e.id,
         source: e.source_id,
         target: e.target_id,
-        label: e.relation.replace(/_/g, ' '),
-        labelStyle: { fontSize: 9, fill: color, fontWeight: 600 },
-        labelBgStyle: { fill: 'var(--bg-card)', fillOpacity: 0.85 },
-        style: { stroke: color, strokeOpacity: opacity, strokeWidth: Math.max(1, e.weight * 2) },
-        markerEnd: { type: MarkerType.ArrowClosed, color, width: 12, height: 12 },
-        animated: e.relation === 'derives_from',
+        // Labels only on highlighted edges — hiding them globally is the biggest
+        // single clutter reduction possible on a dense graph
+        ...(isHighlighted ? {
+          label: e.relation.replace(/_/g, ' '),
+          labelStyle: { fontSize: 9, fill: color, fontWeight: 700 },
+          labelBgStyle: { fill: 'var(--bg-card)', fillOpacity: 0.9 },
+        } : {}),
+        style: {
+          stroke: color,
+          strokeOpacity: opacity,
+          strokeWidth: isHighlighted ? Math.max(1.5, e.weight * 2) : 1,
+        },
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: isHighlighted ? 14 : 10, height: isHighlighted ? 14 : 10 },
+        animated: isHighlighted && e.relation === 'derives_from',
       }
     })
 
@@ -422,15 +476,17 @@ export default function KnowledgeGraph() {
   const [typeFilter, setTypeFilter]     = useState('')
   const [selectedId, setSelectedId]     = useState<string | null>(null)
   const [showBuild, setShowBuild]       = useState(false)
+  const [nodeLimit, setNodeLimit]       = useState(80)
 
   const debouncedSearch = useDebounced(searchQuery, 400)
 
-  // ── Data ──────────────────────────────────────────────────────────────────
+  // ── Data — polls every 30 s so the graph stays live while the ingester runs
 
-  const { data: graphData, isLoading, isError } = useQuery({
+  const { data: graphData, isLoading, isError, isFetching } = useQuery({
     queryKey: ['kg-graph', domainFilter],
     queryFn: () => api.kg.graph(domainFilter, '', 400),
-    staleTime: 30_000,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
   })
 
   const { data: searchData } = useQuery({
@@ -449,7 +505,8 @@ export default function KnowledgeGraph() {
   const allNodes: KGNode[] = (graphData as KGGraph | undefined)?.nodes ?? []
   const allEdges: KGEdge[] = (graphData as KGGraph | undefined)?.edges ?? []
 
-  // Apply type filter + search locally
+  // Apply type filter + search, sort by confidence desc, then cap to nodeLimit.
+  // Sorting ensures that if we're capping we always show the highest-quality nodes.
   const activeNodes = (() => {
     let pool = allNodes
     if (debouncedSearch && searchData) {
@@ -457,6 +514,8 @@ export default function KnowledgeGraph() {
       pool = allNodes.filter(n => ids.has(n.id))
     }
     if (typeFilter) pool = pool.filter(n => n.type === typeFilter)
+    pool = [...pool].sort((a, b) => b.confidence - a.confidence)
+    if (!debouncedSearch) pool = pool.slice(0, nodeLimit)
     return pool
   })()
 
@@ -556,6 +615,37 @@ export default function KnowledgeGraph() {
             </button>
           </div>
 
+          {/* Live indicator */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{
+              width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
+              background: isFetching ? '#f59e0b' : '#10b981',
+              boxShadow: isFetching ? '0 0 6px #f59e0b' : '0 0 6px #10b981',
+              animation: 'pulse 2s ease-in-out infinite',
+            }} />
+            <span style={{ fontSize: '0.70rem', color: 'var(--text-muted)' }}>
+              {isFetching ? 'Syncing with ingester…' : 'Live · refreshes every 30s'}
+            </span>
+          </div>
+
+          {/* Node limit slider */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
+              <span style={{ fontSize: '0.70rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Visible nodes
+              </span>
+              <span style={{ fontSize: '0.70rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                {Math.min(nodeLimit, allNodes.length)} / {allNodes.length}
+              </span>
+            </div>
+            <input
+              type="range" min={20} max={400} step={20}
+              value={nodeLimit}
+              onChange={e => setNodeLimit(Number(e.target.value))}
+              style={{ width: '100%', accentColor: 'var(--accent)' }}
+            />
+          </div>
+
           {/* Build toggle */}
           <button
             className={`btn btn-sm ${showBuild ? 'btn-primary' : 'btn-ghost'}`}
@@ -643,7 +733,10 @@ export default function KnowledgeGraph() {
         <Legend />
       </div>
 
-      <style>{`@keyframes spin { from { transform:rotate(0deg) } to { transform:rotate(360deg) } }`}</style>
+      <style>{`
+        @keyframes spin  { from { transform:rotate(0deg) } to { transform:rotate(360deg) } }
+        @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:0.4 } }
+      `}</style>
     </div>
   )
 }

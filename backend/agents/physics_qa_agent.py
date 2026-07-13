@@ -306,7 +306,7 @@ class PhysicsQAAgent:
             if not latex_match:
                 return None
 
-            from math.analyzer import get_analyzer
+            from phys_math.analyzer import get_analyzer
             analyzer = get_analyzer()
             result = await analyzer.simplify(latex_match.group(1))
             if result.get("result"):

@@ -2,7 +2,7 @@
 
 import pytest
 
-from math.extractor import EquationExtractor, extract_equations, find_physics_constants
+from phys_math.extractor import EquationExtractor, extract_equations, find_physics_constants
 from verification.consistency_checker import ConsistencyChecker, get_checker
 from teaching.explainer import _parse_json
 

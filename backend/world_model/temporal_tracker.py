@@ -163,14 +163,16 @@ class TemporalKnowledgeTracker:
     ) -> None:
         try:
             async with AsyncSessionLocal() as session:
+                import uuid as _uuid
                 await session.execute(
                     sa_text("""
                         INSERT INTO knowledge_evolution
-                            (topic, concept, year, consensus_description,
+                            (id, topic, concept, year, consensus_description,
                              source_paper_id, change_type)
-                        VALUES (:topic, :concept, :year, :desc, :pid, :ctype)
+                        VALUES (:id, :topic, :concept, :year, :desc, :pid, :ctype)
                     """),
                     {
+                        "id":      str(_uuid.uuid4()),
                         "topic":   topic[:500],
                         "concept": concept[:200],
                         "year":    year,

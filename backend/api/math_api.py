@@ -57,7 +57,7 @@ async def extract_equations(req: ExtractRequest) -> Dict[str, Any]:
 
     No LLM or SymPy required — pure regex extraction, < 5ms for typical abstracts.
     """
-    from math.extractor import EquationExtractor
+    from phys_math.extractor import EquationExtractor
     extractor = EquationExtractor()
     equations = extractor.extract(req.text, max_equations=req.max_equations)
     constants = extractor.find_constants(req.text)
@@ -80,7 +80,7 @@ async def analyze_paper(req: AnalyzeRequest) -> Dict[str, Any]:
     Runs in < 20ms for typical abstracts. Symbolic engine status
     is reported but not used (analysis is extraction-only).
     """
-    from math.analyzer import get_analyzer
+    from phys_math.analyzer import get_analyzer
     analyzer = get_analyzer()
     return await analyzer.analyze_paper(
         req.text, title=req.title, max_equations=req.max_equations
@@ -97,7 +97,7 @@ async def simplify_expression(req: SimplifyRequest) -> Dict[str, Any]:
 
     Timeout: 10 seconds.
     """
-    from math.symbolic import SymbolicEngine
+    from phys_math.symbolic import SymbolicEngine
     engine = SymbolicEngine()
     result = await engine.simplify(req.latex)
     if "error" in result and result["error"] == "sympy not installed":
@@ -115,7 +115,7 @@ async def solve_equation(req: SolveRequest) -> Dict[str, Any]:
 
     Timeout: 10 seconds.
     """
-    from math.symbolic import SymbolicEngine
+    from phys_math.symbolic import SymbolicEngine
     engine = SymbolicEngine()
     result = await engine.solve(req.equation, req.variable)
     if "error" in result and result["error"] == "sympy not installed":
@@ -133,7 +133,7 @@ async def check_equivalence(req: EquivalenceRequest) -> Dict[str, Any]:
 
     Timeout: 10 seconds.
     """
-    from math.symbolic import SymbolicEngine
+    from phys_math.symbolic import SymbolicEngine
     engine = SymbolicEngine()
     result = await engine.check_equivalent(req.expr1, req.expr2)
     if "error" in result and result["error"] == "sympy not installed":
@@ -149,8 +149,8 @@ async def find_similar_equations(req: SimilarityRequest) -> Dict[str, Any]:
     Uses Jaccard token overlap on LaTeX tokens (commands, operators, variable names).
     No SymPy required — runs in O(candidates) with < 1ms per candidate.
     """
-    from math.extractor import EquationExtractor, Equation
-    from math.analyzer import get_analyzer
+    from phys_math.extractor import EquationExtractor, Equation
+    from phys_math.analyzer import get_analyzer
 
     extractor = EquationExtractor()
     # Wrap candidates as minimal Equation objects for the similarity method
@@ -174,21 +174,21 @@ async def find_similar_equations(req: SimilarityRequest) -> Dict[str, Any]:
 @router.post("/expand", summary="Expand a LaTeX expression")
 async def expand_expression(req: SimplifyRequest) -> Dict[str, Any]:
     """Expand (distribute) a LaTeX expression using SymPy. Timeout: 10 seconds."""
-    from math.symbolic import SymbolicEngine
+    from phys_math.symbolic import SymbolicEngine
     return await SymbolicEngine().expand(req.latex)
 
 
 @router.post("/factor", summary="Factor a LaTeX expression")
 async def factor_expression(req: SimplifyRequest) -> Dict[str, Any]:
     """Factor a LaTeX expression into irreducible factors. Timeout: 10 seconds."""
-    from math.symbolic import SymbolicEngine
+    from phys_math.symbolic import SymbolicEngine
     return await SymbolicEngine().factor(req.latex)
 
 
 @router.post("/symbols", summary="Extract free symbols from a LaTeX expression")
 async def extract_symbols(req: SimplifyRequest) -> Dict[str, Any]:
     """Return all free (unbound) symbols in a LaTeX expression via SymPy."""
-    from math.symbolic import SymbolicEngine
+    from phys_math.symbolic import SymbolicEngine
     return await SymbolicEngine().free_symbols(req.latex)
 
 
@@ -199,14 +199,14 @@ async def get_constants() -> Dict[str, Any]:
 
     Each entry maps a LaTeX representation to its canonical physical name.
     """
-    from math.extractor import PHYSICS_CONSTANTS
+    from phys_math.extractor import PHYSICS_CONSTANTS
     return {"constants": PHYSICS_CONSTANTS, "count": len(PHYSICS_CONSTANTS)}
 
 
 @router.get("/engine/status", summary="SymPy engine availability")
 async def engine_status() -> Dict[str, Any]:
     """Report which symbolic computation capabilities are available."""
-    from math.symbolic import SymbolicEngine
+    from phys_math.symbolic import SymbolicEngine
     return SymbolicEngine().status()
 
 

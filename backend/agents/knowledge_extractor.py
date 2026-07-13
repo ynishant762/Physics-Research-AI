@@ -61,7 +61,7 @@ async def _extract_math_batch(papers: list) -> dict:
       has_differential_equations, has_tensors, avg_complexity
     """
     try:
-        from math.analyzer import get_analyzer
+        from phys_math.analyzer import get_analyzer
         analyzer = get_analyzer()
         profiles = await analyzer.analyze_papers_batch(papers, text_key="abstract")
 
